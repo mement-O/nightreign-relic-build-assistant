@@ -51,7 +51,12 @@ function renderSimBenefitPreviewList(items=simBenefitPreviewItems()){const draft
 function buildTotals(result,hero){
  const totals=new Map(),seen=new Set(),curses=new Map();
  for(const r of result.relics){
-  for(const id of r.curses||[]){const name=effectName(id);curses.set(name,(curses.get(name)||0)+1)}
+  for(const id of r.curses||[]){
+   const label=effectName(id);
+   const row=curses.get(label)||{label,n:0,order:Infinity};
+   row.order=Math.min(row.order,simRuleMasterForEffect(id,r)?.displayOrder??Infinity);
+   row.n++;curses.set(label,row);
+  }
   for(const id of r.effects||[]){
    const rule=simRuleMasterForEffect(id,r);
    if(!rule||rule.ruleType==='DEMERIT'||(rule.character&&rule.character!==HERO_NAMES[hero]))continue;
@@ -63,7 +68,7 @@ function buildTotals(result,hero){
    if(!row){
     let label=mode==='unique_level'?effectName(id):simRuleName(rule);
     if(rule.deepAvailable&&!rule.normalAvailable)label+='（深層）';
-    row={label,mode,n:0};totals.set(k,row)
+    row={label,mode,n:0,order:rule.displayOrder??Infinity};totals.set(k,row)
    }
    row.n+=mode==='rank_sum'?(effectInfo(id).level??0)+Number(!!rule.zeroBasedRank):1;
   }
@@ -72,9 +77,22 @@ function buildTotals(result,hero){
 }
 function totalPanel(result,hero){
  const {totals,curses}=buildTotals(result,hero);
- const lines=[...totals.values()].map(({label,mode,n})=>`<div><span>${esc(label)}</span><b>${mode==='rank_sum'?n+'pt':mode==='count'?n+'個':''}</b></div>`);
- for(const [name,n] of curses)lines.push(`<div class="sim-detail-curse"><span>${esc(name)}</span><b>×${n}</b></div>`);
- return '<details class="totals"><summary>合計効果</summary>'+lines.join('')+'</details>'
+ const numeric=[],other=[];
+ for(const row of totals.values()){
+  (row.mode==='rank_sum'||row.mode==='count'?numeric:other).push(row);
+ }
+ function section(title,kind,rows){
+  if(!rows.length)return '';
+  rows.sort((a,b)=>a.order-b.order||a.label.localeCompare(b.label,'ja'));
+  const lines=rows.map(({label,mode,n})=>{
+   const value=kind==='negative'?'×'+n:mode==='rank_sum'?n+'pt':mode==='count'?n+'個':'';
+   return `<li><span>${esc(label)}</span>${value?'<b>'+value+'</b>':''}</li>`;
+  });
+  return `<section class="total-group ${kind}"><h4>${title}</h4><ul>${lines.join('')}</ul></section>`;
+ }
+ return '<details class="totals"><summary>合計効果</summary>'+
+  section('加算・個数型','numeric',numeric)+section('その他の効果','other',other)+
+  section('デメリット','negative',[...curses.values()])+'</details>';
 }
 function renderConditions(cat){
  const host=$('#chips');if(!host)return;

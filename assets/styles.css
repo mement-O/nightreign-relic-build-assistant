@@ -294,7 +294,19 @@ html[lang="en"] .sim-header-search-actions{flex-wrap:wrap}html[lang="en"] .hero-
 #chips button:hover{background:#34568b}
 #chips button:disabled{opacity:.6}
 .match-mark{color:#56dbff;font-weight:900;margin-right:6px}
-.totals>div{display:flex;justify-content:space-between;gap:12px;padding:5px;border-bottom:1px solid #283447}
+.totals{container-type:inline-size}
+.total-group{margin:12px 0 4px}
+.total-group h4{margin:0 0 6px;color:#adbed6;font-size:12px}
+.total-group ul{display:grid;grid-template-columns:minmax(0,1fr);gap:5px 10px;list-style:none;padding:0;margin:0}
+.total-group li{display:flex;align-items:center;gap:9px;line-height:1.5;overflow-wrap:anywhere}
+.total-group.numeric li{padding:6px 9px;background:#101925;border-radius:6px}
+.total-group b{flex:none;font-variant-numeric:tabular-nums;color:#acd7ff;background:#213f67;border-radius:5px;padding:1px 7px;white-space:nowrap}
+.total-group.other li:before{content:"";width:5px;height:5px;border-radius:50%;background:#899eba;flex:none}
+.total-group.negative{border-top:1px solid #384356;padding-top:9px}
+.total-group.negative h4,.total-group.negative li{color:#ff979e}
+.total-group.negative b{background:#542831;color:#ffb3b7}
+@container (min-width:560px){.total-group.numeric ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:880px){.total-group.numeric ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .set-tools{position:sticky;top:0;background:var(--panel);z-index:2}
 .set-tools input,.set-tools select,#sortBuilds{padding:7px;border-radius:6px;background:#10151d;color:white;border:1px solid #394860;max-width:100%}
 .set-tools input{flex:1;min-width:110px}
