@@ -57,8 +57,10 @@ function applyMySet(s){
  if($('#applyNote'))$('#applyNote').innerHTML='<span>反映済み</span> '+entries.length+' · <span>評価対象外</span> '+ignored.size+' · <span>反映不可</span> '+missing.size;
  window.scrollTo({top:0,behavior:'instant'});
 }
+let mySetTotalsOpen=false;
 function renderMySets(){
  const host=$('#mySetList');if(!host)return;
+ mySetTotalsOpen=$('#mySetDetail details.totals')?.open??mySetTotalsOpen;
  const rows=visibleSets();if(mySets.length&&!rows.length){host.innerHTML='<p class="sim-empty">該当するマイセットはありません。</p>';$('#mySetDetail').innerHTML='';return}
  if(!mySets.length){host.innerHTML='<div class="sim-empty">保存した構成はありません。検索結果の「遺物構成を保存」から追加できます。</div>';$('#mySetDetail').innerHTML='';return;}
  if(!rows.some(s=>s.id===mySetSelectedId))mySetSelectedId=rows[0].id;
@@ -67,6 +69,8 @@ function renderMySets(){
  if(host.parentElement)host.parentElement.scrollTop=listTop;
  const selected=mySets.find(s=>s.id===mySetSelectedId),missing=mySetMissingCount(selected);
  $('#mySetDetail').innerHTML=`<form id="renameMySetForm" class="myset-save"><label>マイセット名<input id="editMySetName" value="${esc(selected.name)}" maxlength="80" required></label><button class="btn primary" type="submit">名前を保存</button><button type="button" class="btn" id="applyMySet">シミュレーターに反映</button></form>${missing===null?'<p class="note">別のセーブ枠から保存した構成です。</p>':missing?`<p class="note">現在のセーブで一致する遺物を確認できない枠が${missing}個あります。保存時の構成を表示しています。</p>`:''}${simDetailHtml(selected.result,selected.hero)}`;
+ const totals=$('#mySetDetail details.totals');
+ if(totals)totals.open=mySetTotalsOpen;
  $('#applyMySet').onclick=()=>applyMySet(selected);
  $('#renameMySetForm').onsubmit=e=>{e.preventDefault();renameMySet(selected.id,$('#editMySetName').value);};
  document.querySelectorAll('[data-myset-select]').forEach(b=>b.onclick=()=>{mySetSelectedId=b.dataset.mysetSelect;renderMySets();});
