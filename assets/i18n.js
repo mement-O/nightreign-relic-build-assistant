@@ -34,6 +34,7 @@ function englishText(raw){
  return out===undefined?raw:raw.replace(s,out);
 }
 const templates=[
+ [/^([\s\S]+?) (\d+pt)$/,(label,points)=>englishText(label)+' '+points],
  [/^改善候補 (\d+)件$/,n=>'Upgrade candidates: '+n],
  [/^セーブ枠 (\d+)$/,n=>'Save slot '+n],
  [/^((?:開始戦技|開始属性・状態異常|開始魔術・祈祷|武器種発見)) [·・] (適用|左側優先で未適用)$/,(group,state)=>englishText(group)+' · '+englishText(state)],

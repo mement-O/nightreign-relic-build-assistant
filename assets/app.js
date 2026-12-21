@@ -606,9 +606,10 @@ function simConflictUiNormalized(group){
  if(state.hero===6&&(group==='start_skill'||group==='start_magic'))return 'revenant_start_skill_magic';
  return group
 }
+function simPointLabel(item,value){return (Number(value)+(item.rankZeroBased?1:0))+'pt'}
 function simOptionHtml(item){
  const cond=state.simConditions.get(item.key);let control='';
- if(item.rule==='rank_sum'){let opts=[];for(let v=item.min;v<=item.max;v++)opts.push(`<option value="${v}" ${cond?.value===v?'selected':''}>+${v}</option>`);control=`<select data-sim-value="${esc(item.key)}">${opts.join('')}</select>`}
+ if(item.rule==='rank_sum'){let opts=[];for(let v=item.min;v<=item.max;v++)opts.push(`<option value="${v}" ${cond?.value===v?'selected':''}>${simPointLabel(item,v)}</option>`);control=`<select data-sim-value="${esc(item.key)}">${opts.join('')}</select>`}
  else if(item.rule==='count'){let opts=[];for(let v=1;v<=Math.max(1,item.max);v++)opts.push(`<option value="${v}" ${cond?.value===v?'selected':''}>${v}個</option>`);control=`<select data-sim-value="${esc(item.key)}">${opts.join('')}</select>`}
  let label=item.display;if(item.rule==='unique_level'){const lv=Math.max(...item.levels);if(lv>0&&!/[＋+]\s*\d+\s*$/.test(label))label+=`＋${lv}`}
  const cg=simUiConflictGroup(item), normalized=simConflictUiNormalized(cg);
@@ -957,14 +958,14 @@ function renderSimAdditionalCandidates(){
  const host=$('#simAdditionalCandidates');if(!host)return;
  const list=state.simAdditionalCandidates||[],stats=state.simAdditionalStats;
  if(!list.length&&!stats){host.innerHTML='';return}
- const fmt=v=>v.rule==='rank_sum'?`+${v.value}`:v.rule==='count'?`${v.value}個`:'';
+ const fmt=(v,value=v.value)=>v.rule==='rank_sum'?simPointLabel(v.item,value):v.rule==='count'?`${value}個`:'';
  const upgrades=list.filter(x=>x.kind==='upgrade');
  const additions=list.filter(x=>x.kind!=='upgrade');
  const order=new Map(SIM_CATEGORY_ORDER.map((c,i)=>[c,i]));
  const sorter=(a,b)=>(order.get(a.cat)??99)-(order.get(b.cat)??99)||a.label.localeCompare(b.label,'ja')||(a.value??0)-(b.value??0);
  upgrades.sort(sorter);additions.sort(sorter);
  const group=(title,items)=>items.length?`<div class="sim-additional-group"><div class="sim-additional-group-title">${title}</div><div class="sim-additional-grid">${items.map(x=>{
-   const label=x.kind==='upgrade'?`${esc(x.label)} <span class="arrow">${x.rule==='rank_sum'?`+${x.from}`:`${x.from}個`} →</span> ${fmt(x)}`:`${esc(x.label)}${fmt(x)?` ${fmt(x)}`:''}`;
+   const label=x.kind==='upgrade'?`${esc(x.label)} <span class="arrow">${fmt(x,x.from)} →</span> ${fmt(x)}`:`${esc(x.label)}${fmt(x)?` ${fmt(x)}`:''}`;
    return `<button class="sim-additional-item ${x.kind==='upgrade'?'upgrade':''}" data-sim-additional="${esc(x.id)}">${label}</button>`
  }).join('')}</div></div>`:'';
  const statsText=stats?`${stats.patterns.toLocaleString()}探索パターン / ${stats.compositions.toLocaleString()}実構成 / ${stats.elapsed}`:'';

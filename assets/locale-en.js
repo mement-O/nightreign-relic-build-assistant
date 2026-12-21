@@ -1,5 +1,6 @@
 // UI text is separate from effect IDs, comparison rules and saved settings.
 window.NR_EN_UI={
+'加算型の効果は最低ランクを1ptとして合計します。物理攻撃力上昇＋4は5pt（3個で15pt）、持久力＋3は3ptです。ptは上昇率ではありません。':'For additive effects, the lowest rank counts as 1pt. Physical Attack Power Up +4 counts as 5pt (15pt for three copies), and Endurance +3 counts as 3pt. Points are not percentages.',
 '条件リセット':'Reset conditions','保存先をコピー':'Copy save folder path','シミュレーターに反映':'Apply to simulator',
 '先にセーブを読み込んでください。':'Load a save first.','現在のセーブで反映できる効果がありません。':'No effects can be applied with the current save.',
 '保存先をコピーしました。ファイル選択画面のアドレス欄に貼り付けてください。':'Folder path copied. Paste it into the address bar of the file picker.',
