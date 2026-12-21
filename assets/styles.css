@@ -110,10 +110,10 @@ header{display:flex;justify-content:space-between;gap:18px;align-items:flex-star
 
 /* LEFTMOST_WINS visual grouping */
 .sim-effect.leftmost-group{position:relative;border-width:1px}
-.sim-effect.leftmost-start-skill{border-color:#6f9cff}
-.sim-effect.leftmost-start-affinity{border-color:#d79a4b}
-.sim-effect.leftmost-start-magic{border-color:#b27cff}
-.sim-effect.leftmost-weapon-find{border-color:#55bfa1}
+.sim-effect.leftmost-start-skill,#chips>.leftmost-start-skill{border-color:#6f9cff}
+.sim-effect.leftmost-start-affinity,#chips>.leftmost-start-affinity{border-color:#d79a4b}
+.sim-effect.leftmost-start-magic,#chips>.leftmost-start-magic{border-color:#b27cff}
+.sim-effect.leftmost-weapon-find,#chips>.leftmost-weapon-find{border-color:#55bfa1}
 .sim-effect.leftmost-dimmed{opacity:.38;filter:saturate(.55)}
 .sim-effect.leftmost-dimmed:hover{opacity:.72;filter:none}
 .sim-effect.leftmost-group.checked{opacity:1;filter:none;box-shadow:0 0 0 1px rgba(255,255,255,.08) inset}
@@ -289,6 +289,7 @@ html[lang="en"] .sim-header-search-actions{flex-wrap:wrap}html[lang="en"] .hero-
 #picked,.totals{margin:6px 0;background:#151e2b;border:1px solid #31445e;border-radius:7px;padding:7px 11px;font-size:13px}
 #picked summary,.totals summary{cursor:pointer;color:#bfd8ff;font-weight:bold}
 #chips,.set-tools{display:flex;gap:6px;flex-wrap:wrap;padding:6px;max-height:20vh;overflow:auto}
+#chips>.leftmost-group{border-width:1px;border-style:solid}
 #chips>span{background:#243653;border-radius:6px}
 #chips button{background:none;border:none;color:#eef5ff;padding:6px;cursor:pointer}
 #chips button:hover{background:#34568b}

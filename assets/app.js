@@ -1264,7 +1264,8 @@ function renderConditions(cat){
  const items=new Map(cat.map(i=>[i.key,i]));
  host.innerHTML=[...state.simConditions].map(([k,c])=>{
   const item=items.get(k),value=!item?'':c.rule==='rank_sum'?simPointLabel(item,c.value):c.rule==='count'?c.value+'個':'';
-  return `<span><button data-jump="${esc(k)}" ${item?'':'disabled'}><span>${esc(item?.display||c.label)}</span> <b>${value}</b></button><button data-drop="${esc(k)}" aria-label="条件を外す">×</button></span>`
+  const cls=item?simConflictUiClass(simUiConflictGroup(item)):"";
+  return `<span class="${esc(cls)}"><button data-jump="${esc(k)}" ${item?'':'disabled'}><span>${esc(item?.display||c.label)}</span> <b>${value}</b></button><button data-drop="${esc(k)}" aria-label="条件を外す">×</button></span>`
  }).join('');
  host.onclick=e=>{
   const button=e.target.closest('button');if(!button)return;
