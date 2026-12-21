@@ -285,3 +285,19 @@ html[lang="en"] .sim-header-search-actions{flex-wrap:wrap}html[lang="en"] .hero-
 }
 @media(max-width:900px){#mysetsPanel .sim-results{grid-template-columns:1fr}}
 .sim-header-search-actions,.header-actions{flex-wrap:wrap}
+
+#picked,.totals{margin:6px 0;background:#151e2b;border:1px solid #31445e;border-radius:7px;padding:7px 11px;font-size:13px}
+#picked summary,.totals summary{cursor:pointer;color:#bfd8ff;font-weight:bold}
+#chips,.set-tools{display:flex;gap:6px;flex-wrap:wrap;padding:6px;max-height:20vh;overflow:auto}
+#chips>span{background:#243653;border-radius:6px}
+#chips button{background:none;border:none;color:#eef5ff;padding:6px;cursor:pointer}
+#chips button:hover{background:#34568b}
+#chips button:disabled{opacity:.6}
+.match-mark{color:#56dbff;font-weight:900;margin-right:6px}
+.totals>div{display:flex;justify-content:space-between;gap:12px;padding:5px;border-bottom:1px solid #283447}
+.set-tools{position:sticky;top:0;background:var(--panel);z-index:2}
+.set-tools input,.set-tools select,#sortBuilds{padding:7px;border-radius:6px;background:#10151d;color:white;border:1px solid #394860;max-width:100%}
+.set-tools input{flex:1;min-width:110px}
+#sortBuilds{margin:6px 12px}
+#storageWarning,#applyNote{color:#ffd387;font-size:13px}
+#simSearchMode{max-width:100%;width:auto}

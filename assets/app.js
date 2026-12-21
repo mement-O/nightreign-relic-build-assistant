@@ -28,6 +28,7 @@ function simDemeritFilterState(hero=state.hero){
  return s
 }
 function simSearchConditionsChanged(){
+ if($('#applyNote'))$('#applyNote').textContent='';
  simInvalidateSearch();
  const h=Number(state.hero)||0;
  state.simDemeritExclusionsByHero.set(h,{signature:simConditionSignature(state.simConditions),keys:new Set()});
@@ -48,6 +49,7 @@ function activateSimConditionsForHero(hero=state.hero){
 }
 let simSearchRevision=0,simActiveSearch=null,simAdditionalRefreshTimer=null;
 function simInvalidateSearch(){
+ if($('#applyNote'))$('#applyNote').textContent='';
  if(simAdditionalRefreshTimer!==null){clearTimeout(simAdditionalRefreshTimer);simAdditionalRefreshTimer=null;}
  simSearchRevision++;simBenefitSearchExclusions=null;simActiveSearch=null;simSearchRankMetaCache=null;
  state.simAdditionalCancelRequested=false;
@@ -58,7 +60,7 @@ function simInvalidateSearch(){
 function simUpdateSearchButtons(){
  const busy=simActiveSearch!==null;
  if($("#simBenefitPreviewBtn"))$("#simBenefitPreviewBtn").disabled=busy||(!state.simResults.length&&!simBenefitFilterState().size);
- if($("#simSearchMode"))$("#simSearchMode").disabled=busy;if($("#simBenefitApply"))$("#simBenefitApply").disabled=busy;
+ if($('#sortBuilds'))$('#sortBuilds').disabled=busy;if($("#simSearchMode"))$("#simSearchMode").disabled=busy;if($("#simBenefitApply"))$("#simBenefitApply").disabled=busy;
  for(const [id,kind,label] of [['#simSearchBtn','normal','検索'],['#simAdditionalSearchBtn','additional','追加スキル検索']]){
   const b=$(id);if(!b)continue;const own=simActiveSearch===kind;
   b.disabled=!state.relics.size||(busy&&!own)||(own&&state.simAdditionalCancelRequested);
@@ -114,8 +116,8 @@ function persistAppState(){
       simConditionsByHero:[...state.simConditionsByHero.entries()].map(([h,m])=>[h,[...m.entries()]]),
       simDemeritExclusionsByHero:[...state.simDemeritExclusionsByHero.entries()].map(([h,s])=>[h,{signature:s.signature||'',keys:[...s.keys]}])
     };
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
-  }catch(e){console.warn('状態保存に失敗しました',e)}
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));if($('#storageWarning'))$('#storageWarning').hidden=true;return true;
+  }catch(e){console.warn('状態保存に失敗しました',e);if($('#storageWarning'))$('#storageWarning').hidden=false;return false}
 }
 function restoreAppState(){
   try{
@@ -460,7 +462,7 @@ function renderCandidatePane(slotIndex){
   document.querySelectorAll('.candidate-card[data-candidate-ga]').forEach(el=>el.onclick=()=>{if(el.dataset.conflict==='1')return;adoptCandidate(p,slotIndex,Number(el.dataset.candidateGa))})
 }
 function adoptCandidate(p,slotIndex,ga){const w=workingState(p);if(usedInOtherSlot(p,slotIndex,ga))return;w.current[slotIndex]=ga;state.selectedSlot=slotIndex;state.selectedGa=ga;renderPresets();renderCandidatePane(slotIndex)}
-function resetWorkingSlot(p,slotIndex){const w=workingState(p);w.current[slotIndex]=w.original[slotIndex];state.selectedSlot=slotIndex;state.selectedGa=w.current[slotIndex];renderPresets();renderCandidatePane(slotIndex)}
+function resetWorkingSlot(p,slotIndex){const w=workingState(p);if(usedInOtherSlot(p,slotIndex,w.original[slotIndex]))return showAlert('元の遺物は別の枠で使用中です。先にその枠を戻してください。');w.current[slotIndex]=w.original[slotIndex];state.selectedSlot=slotIndex;state.selectedGa=w.current[slotIndex];renderPresets();renderCandidatePane(slotIndex)}
 function bindRelicClicks(){
   document.querySelectorAll('.relic.selectable[data-slot]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-reset-slot]'))return;const slot=Number(el.dataset.slot),p=currentPreset(),w=workingState(p),replaced=w.current[slot]!==w.original[slot],count=getCandidatesFor(p,slot).length;if(!replaced&&count===0)return;state.selectedSlot=slot;state.selectedGa=w.current[slot];renderPresets();renderCandidatePane(slot)});
   document.querySelectorAll('[data-reset-slot]').forEach(b=>b.onclick=e=>{e.stopPropagation();const p=currentPreset();resetWorkingSlot(p,Number(b.dataset.resetSlot))})
@@ -655,7 +657,7 @@ function renderSimulator(){simRenderHeroes();updateIgnoreButtons();if(!state.rel
  const by=new Map();for(const x of cat){if(!by.has(x.cat))by.set(x.cat,[]);by.get(x.cat).push(x)}
  let html=`<div class="sim-leftmost-legend"><span class="skill"><i></i>開始戦技変更</span><span class="affinity"><i></i>開始属性・状態異常付与</span><span class="magic"><i></i>開始魔術・祈祷変更</span><span class="weaponfind"><i></i>潜在する力：武器種発見</span></div>`;
  for(const c of SIM_CATEGORY_ORDER){const xs=by.get(c);if(!xs?.length)continue;html+=`<section class="sim-category"><div class="sim-category-title">${esc(SIM_CATEGORY_LABELS[c]||c)}</div><div class="sim-effect-grid">${xs.map(simOptionHtml).join('')}</div></section>`}
- $('#simEffectCategories').innerHTML=html||'<div class="sim-empty">表示できるメリット効果がありません。</div>';simUpdateSearchButtons();$('#simConditionSummary').textContent=`検索条件：${state.simConditions.size}件`;
+ $('#simEffectCategories').innerHTML=html||'<div class="sim-empty">表示できるメリット効果がありません。</div>';simUpdateSearchButtons();renderConditions(cat);$('#simConditionSummary').textContent=`検索条件：${state.simConditions.size}件`;
  document.querySelectorAll('[data-sim-check]').forEach(ch=>ch.onchange=()=>{
   const k=ch.dataset.simCheck,item=cat.find(x=>x.key===k);
   if(ch.checked){
@@ -679,7 +681,7 @@ function renderSimulator(){simRenderHeroes();updateIgnoreButtons();if(!state.rel
   }else state.simConditions.delete(k);
   simSearchConditionsChanged();persistAppState();renderSimulator()
  });
- document.querySelectorAll('[data-sim-value]').forEach(sel=>sel.onchange=()=>{const k=sel.dataset.simValue,c=state.simConditions.get(k);if(c){const next=Number(sel.value);if(c.value!==next){c.value=next;state.simConditions.set(k,c);simSearchConditionsChanged();persistAppState();renderSimResults()}}});
+ document.querySelectorAll('[data-sim-value]').forEach(sel=>sel.onchange=()=>{const k=sel.dataset.simValue,c=state.simConditions.get(k);if(c){const next=Number(sel.value);if(c.value!==next){c.value=next;state.simConditions.set(k,c);simSearchConditionsChanged();renderConditions(cat);persistAppState();renderSimResults()}}});
  renderSimAdditionalCandidates();renderSimDemeritFilter();renderSimResults();}
 function simColorIndex(name){return {red:0,blue:1,yellow:2,green:3}[name]}
 function simRelicFitsSlot(r,slotColor,slotIndex){const m=relicMeta(r.relicId);if(!m.known)return false;if((slotIndex<3&&m.deep)||(slotIndex>=3&&!m.deep))return false;if(slotColor==='any')return true;return m.color===simColorIndex(slotColor)}
@@ -998,7 +1000,7 @@ async function runSimulatorAdditionalSearch(){
  if(searchRevision!==simSearchRevision)return;
  const cat=simCatalog(),universe=simAdditionalUniverse(cat),found=new Map(),searchInfo=simBuildSearchInfo(),vessels=SIM_VESSELS[state.hero]||[];
  let patterns=0,actual=0,lastYield=performance.now(),stopAll=false;
- const progress={actual:0,lastYield};
+ const progress={actual:0,lastYield};let timeLimit=false;const deadline=setTimeout(()=>{if(searchRevision===simSearchRevision){timeLimit=true;simRequestCancel('additional')}},60000);
  try{
   outer:for(const vessel of vessels){
    if(state.simAdditionalCancelRequested||searchRevision!==simSearchRevision)break outer;
@@ -1050,7 +1052,7 @@ async function runSimulatorAdditionalSearch(){
    if(stopAll)break outer
   }
  }finally{
-  simFinishSearch(searchRevision)
+  clearTimeout(deadline);simFinishSearch(searchRevision)
  }
  if(searchRevision!==simSearchRevision)return;
  state.simAdditionalCandidates=[...found.values()];
@@ -1059,7 +1061,7 @@ async function runSimulatorAdditionalSearch(){
  renderSimAdditionalCandidates();
  if(state.simAdditionalCancelRequested){
   const host=$('#simAdditionalCandidates .sim-additional-stats');
-  if(host)host.textContent=`中断 / ${patterns.toLocaleString()}探索パターン / ${progress.actual.toLocaleString()}実構成 / ${elapsed}`;
+  if(host)host.textContent=`${timeLimit?"60秒の安全停止":"中断"} / ${patterns.toLocaleString()}探索パターン / ${progress.actual.toLocaleString()}実構成 / ${elapsed}`;
  }
 }
 async function simMaterializeGroupPatternAsync(vessel,groups,limit,revision){
@@ -1087,7 +1089,7 @@ async function simMaterializeGroupPatternAsync(vessel,groups,limit,revision){
 
 async function runSimulatorSearch(){
  if(!state.relics.size)return;if(!state.simConditions.size){showAlert('検索する効果を1つ以上選択してください。');return}
- const searchRevision=simBeginSearch('normal');state.simResultPage=0;const resultLimit=state.simSearchMode==='all'?20000:Number(state.simSearchMode);
+ if($('#sortBuilds'))$('#sortBuilds').value='';const searchRevision=simBeginSearch('normal');state.simResultPage=0;const resultLimit=state.simSearchMode==='all'?20000:Number(state.simSearchMode);
  const searchStartedAt=performance.now();let timedOut=false;const safetyTimer=setTimeout(()=>{if(searchRevision===simSearchRevision){timedOut=true;state.simAdditionalCancelRequested=true;simUpdateSearchButtons();}},60000);
  const formatElapsed=ms=>{if(ms<1000)return `${Math.round(ms)}ms`;const s=ms/1000;if(s<60)return `${s.toFixed(s<10?2:1)}秒`;const m=Math.floor(s/60),rs=s-m*60;return `${m}分${rs.toFixed(1)}秒`};
  // v7で追加した+0始まりランク判定用メタ情報は、simCatalog()の全遺物走査を伴う。
@@ -1111,7 +1113,7 @@ async function runSimulatorSearch(){
      if(simMeasureMatches(measures)){
       matchedPatterns++;
       const actual=await simMaterializeGroupPatternAsync(vessel,chosenGroups,resultLimit-state.simResults.length,searchRevision);
-      for(const result of actual)state.simResults.push(result);
+      if(searchRevision!==simSearchRevision)return true;for(const result of actual)state.simResults.push(result);
       if(state.simResults.length>=resultLimit){capped=true;return true}
      }
      return false
@@ -1129,7 +1131,7 @@ async function runSimulatorSearch(){
   }
  }finally{clearTimeout(safetyTimer);simFinishSearch(searchRevision)}
  if(searchRevision!==simSearchRevision)return;
- if(timedOut)$('#simSearchStatus').dataset.safetyStop='true';else delete $('#simSearchStatus').dataset.safetyStop;state.simSelectedResult=state.simResults.length?0:-1;const elapsed=formatElapsed(performance.now()-searchStartedAt);
+ Object.defineProperty(state.simResults,'complete',{value:!capped&&!timedOut&&!state.simAdditionalCancelRequested});if(timedOut)$('#simSearchStatus').dataset.safetyStop='true';else delete $('#simSearchStatus').dataset.safetyStop;state.simSelectedResult=state.simResults.length?0:-1;const elapsed=formatElapsed(performance.now()-searchStartedAt);
  $('#simSearchStatus').innerHTML=state.simAdditionalCancelRequested?`<div class="note">検索中断（全件未完了）：${state.simResults.length}件（検索時間：${elapsed}）</div>`:capped?`<div class="sim-limit-note">${state.simSearchMode==='all'?'安全上限2万件に到達しました（全件未完了）。':`${resultLimit}件で検索を打ち切りました。ほかにも結果がある可能性があります。`}検索時間：${elapsed}（${nodes.toLocaleString()}探索パターン / 成立パターン ${matchedPatterns.toLocaleString()}）</div>`:`<div class="note">検索完了：${state.simResults.length}件（${nodes.toLocaleString()}探索パターン / 成立パターン ${matchedPatterns.toLocaleString()} / 検索時間：${elapsed}）</div>`;if(timedOut)$('#simSearchStatus').innerHTML+='<div class="note">60秒の安全停止（全件未完了）</div>';renderSimDemeritFilter();renderSimResults();persistAppState()
 }
 function renderSimDemeritFilter(){
@@ -1138,10 +1140,10 @@ function renderSimDemeritFilter(){
  const names=new Set(selected);
  const counts=new Map();
  for(const result of state.simResults)for(const n of new Set(simDemeritNamesFromRelics(result.relics))){names.add(n);counts.set(n,(counts.get(n)||0)+1);}
- const common=n=>state.simResults.length>0&&counts.get(n)===state.simResults.length&&!selected.has(n);
+ const common=n=>state.simResults.complete===true&&state.simResults.length>0&&counts.get(n)===state.simResults.length&&!selected.has(n);
  const list=[...names].sort((a,b)=>demeritLabel(a).localeCompare(demeritLabel(b),'ja'));
  if(!list.length){host.innerHTML='';return}
- host.innerHTML=`<div class="sim-demerit-filter-box"><div class="sim-demerit-filter-head"><div><div class="sim-demerit-filter-title">検索結果に含まれるデメリット効果</div><div class="sim-demerit-filter-help">チェックした効果を含む構成を次回検索から除外します。追加スキル候補を表示中は自動で再検索します。検索条件を変更するまで選択状態を保持します。</div></div><div class="muted">除外：${selected.size}件</div></div><div class="sim-demerit-filter-grid">${list.map(n=>`<label class="sim-demerit-filter-item ${selected.has(n)?'selected':''}"><input type="checkbox" data-sim-demerit-exclude="${esc(n)}" ${selected.has(n)?'checked':''} ${common(n)?'disabled':''}><span>${esc(demeritLabel(n))}${common(n)?'<small class="muted">（取得した全結果に共通）</small>':''}</span></label>`).join('')}</div></div>`;
+ host.innerHTML=`<div class="sim-demerit-filter-box"><div class="sim-demerit-filter-head"><div><div class="sim-demerit-filter-title">検索結果に含まれるデメリット効果</div><div class="sim-demerit-filter-help">チェックした効果を含む構成を次回検索から除外します。追加スキル候補を表示中は自動で再検索します。検索条件を変更するまで選択状態を保持します。</div></div><div class="muted">除外：${selected.size}件</div></div><div class="sim-demerit-filter-grid">${list.map(n=>`<label class="sim-demerit-filter-item ${selected.has(n)?'selected':''}"><input type="checkbox" data-sim-demerit-exclude="${esc(n)}" ${selected.has(n)?'checked':''} ${common(n)?'disabled':''}><span>${esc(demeritLabel(n))} <small>${counts.get(n)||0} / ${state.simResults.length}</small>${common(n)?'<small class="muted">（取得した全結果に共通）</small>':''}</span></label>`).join('')}</div></div>`;
  document.querySelectorAll('[data-sim-demerit-exclude]').forEach(ch=>ch.onchange=()=>{
   if(ch.disabled)return;
   const s=simDemeritFilterState(),name=ch.dataset.simDemeritExclude;
@@ -1152,6 +1154,7 @@ function renderSimDemeritFilter(){
 function simColorChip(c){const cls=c==='any'?' any':'';const color={red:'#ff4053',blue:'#3292ff',yellow:'#ffbd1d',green:'#14c875'}[c]||'';return `<span class="sim-color-chip${cls}" ${c==='any'?'':`style="background:${color}"`} title="${c}"></span>`}
 function simDemeritSummary(result){const names=[];for(const r of result.relics)for(const id of r.curses||[])names.push(effectName(id));if(!names.length)return '<span class="sim-no-demerit">デメリットなし</span>';const m=new Map();for(const n of names)m.set(n,(m.get(n)||0)+1);return [...m].map(([n,c])=>`${esc(n)}${c>1?` ×${c}`:''}`).join(' / ')}
 function simResultBenefits(){
+ if(state.simResults.complete!==undefined&&state.simResults.benefits)return state.simResults.benefits;
  const items=new Map();
  const catalog=simCatalog(),allowed=new Set(catalog.map(x=>x.master.masterKey));
  const selected=new Set(catalog.filter(x=>state.simConditions.has(x.key)).map(x=>x.master.masterKey));
@@ -1174,11 +1177,79 @@ function simResultBenefits(){
   }
  }
  const groupOrder=new Map((window.NR_GAME_FILTER_MASTER?.hierarchy||[]).flatMap(major=>major.groups.map(group=>group.label)).map((label,index)=>[label,index]));
- return [...items.values()].sort((a,b)=>(groupOrder.get(a.category)??999)-(groupOrder.get(b.category)??999)||a.order-b.order||a.label.localeCompare(b.label,'ja'));
+ const sortedBenefits=[...items.values()].sort((a,b)=>(groupOrder.get(a.category)??999)-(groupOrder.get(b.category)??999)||a.order-b.order||a.label.localeCompare(b.label,'ja'));
+ if(state.simResults.complete!==undefined)Object.defineProperty(state.simResults,'benefits',{value:sortedBenefits});return sortedBenefits;
 }
 function simBenefitPreviewItems(){const items=new Map(simResultBenefits().map(x=>[x.key,x]));for(const [key,x] of simBenefitFilterState())if(!items.has(key))items.set(key,{...x,count:0});return [...items.values()].sort((a,b)=>Number(simBenefitFilterState().has(b.key))-Number(simBenefitFilterState().has(a.key)));}
 function renderSimBenefitPreview(){const items=simBenefitPreviewItems(),button=$('#simBenefitPreviewBtn');if(!button)return;button.disabled=(!state.simResults.length&&!simBenefitFilterState().size)||simActiveSearch!==null;button.textContent='メリット効果の除外候補を見る（除外 '+simBenefitFilterState().size+'種類）';const select=$('#simBenefitCategory'),previous=select.value;select.innerHTML='<option value="">すべての分類</option>'+[...new Set(items.map(x=>x.category))].map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');select.value=previous;renderSimBenefitPreviewList(items);}
 function renderSimBenefitPreviewList(items=simBenefitPreviewItems()){const draft=simBenefitDraft||simBenefitFilterState(),query=normalizeEffectIdentity($('#simBenefitQuery').value),category=$('#simBenefitCategory').value;const shown=items.filter(x=>(!category||x.category===category)&&(!query||(window.NR_I18N?.matches(x.label,query)??normalizeEffectIdentity(x.label).includes(query))));$('#simBenefitPreviewCount').textContent=shown.length+' / '+items.length+'種類・取得した検索結果 '+state.simResults.length+'件・選択 '+draft.size+'種類';$('#simBenefitPreviewList').innerHTML=shown.map(x=>'<li class="benefit-preview-row"><label><input type="checkbox" data-benefit-key="'+esc(x.key)+'" '+(draft.has(x.key)?'checked':'')+'><span class="benefit-preview-category">'+esc(x.category)+'</span> '+esc(x.label.replace(/（通常）/g,''))+(simBenefitFilterState().has(x.key)?'（除外中）':'')+'</label><span>'+x.count+' / '+state.simResults.length+'件</span></li>').join('')||'<li class="sim-empty">該当するメリット効果はありません。</li>';document.querySelectorAll('[data-benefit-key]').forEach(ch=>ch.onchange=()=>{const item=items.find(x=>x.key===ch.dataset.benefitKey);if(ch.checked)simBenefitDraft.set(item.key,item);else simBenefitDraft.delete(item.key);renderSimBenefitPreviewList();});}
+
+function buildTotals(result,hero){
+ const totals=new Map(),seen=new Set(),curses=new Map();
+ for(const r of result.relics){
+  for(const id of r.curses||[]){const name=effectName(id);curses.set(name,(curses.get(name)||0)+1)}
+  for(const id of r.effects||[]){
+   const rule=simRuleMasterForEffect(id,r);
+   if(!rule||rule.ruleType==='DEMERIT'||(rule.character&&rule.character!==HERO_NAMES[hero]))continue;
+   let group=simConflictGroupForEffect(id,r);
+   if(hero===6&&['start_skill','start_magic'].includes(group))group='rev';
+   if(group&&seen.has(group))continue;if(group)seen.add(group);
+   const k=simEffectKeyFor(id,r),mode=simRuleMode(rule);
+   let row=totals.get(k);
+   if(!row){
+    let label=mode==='unique_level'?effectName(id):simRuleName(rule);
+    if(rule.deepAvailable&&!rule.normalAvailable)label+='（深層）';
+    row={label,mode,n:0};totals.set(k,row)
+   }
+   row.n+=mode==='rank_sum'?(effectInfo(id).level??0)+Number(!!rule.zeroBasedRank):1;
+  }
+ }
+ return {totals,curses}
+}
+function totalPanel(result,hero){
+ const {totals,curses}=buildTotals(result,hero);
+ const lines=[...totals.values()].map(({label,mode,n})=>`<div><span>${esc(label)}</span><b>${mode==='rank_sum'?n+'pt':mode==='count'?n+'個':''}</b></div>`);
+ for(const [name,n] of curses)lines.push(`<div class="sim-detail-curse"><span>${esc(name)}</span><b>×${n}</b></div>`);
+ return '<details class="totals"><summary>合計効果</summary>'+lines.join('')+'</details>'
+}
+function renderConditions(cat){
+ const host=$('#chips');if(!host)return;
+ $('#pickedCount').textContent='('+state.simConditions.size+')';
+ const items=new Map(cat.map(i=>[i.key,i]));
+ host.innerHTML=[...state.simConditions].map(([k,c])=>{
+  const item=items.get(k),value=!item?'':c.rule==='rank_sum'?simPointLabel(item,c.value):c.rule==='count'?c.value+'個':'';
+  return `<span><button data-jump="${esc(k)}" ${item?'':'disabled'}><span>${esc(item?.display||c.label)}</span> <b>${value}</b></button><button data-drop="${esc(k)}" aria-label="条件を外す">×</button></span>`
+ }).join('');
+ host.onclick=e=>{
+  const button=e.target.closest('button');if(!button)return;
+  if(button.dataset.drop){state.simConditions.delete(button.dataset.drop);simSearchConditionsChanged();persistAppState();renderSimulator();return}
+  const el=[...document.querySelectorAll('[data-sim-check]')].find(n=>n.dataset.simCheck===button.dataset.jump);
+  if(el){el.focus({preventScroll:true});el.closest('label').scrollIntoView({block:'center'})}
+ }
+}
+function sortResults(){
+ const mode=$('#sortBuilds').value;
+ const allowed=mode==='extra'?new Set(simCatalog().map(item=>item.key)):null;
+ const saved=new Set(mySets.map(s=>s.key));
+ const scores=state.simResults.map((r,i)=>{
+  if(r.searchOrder===undefined)Object.defineProperty(r,'searchOrder',{value:i});
+  let score=0;
+  if(mode==='copies')score=r.relics.reduce((n,x)=>n+(x.curses||[]).length,0);
+  if(mode==='types')score=new Set(simDemeritNamesFromRelics(r.relics)).size;
+  if(mode==='extra')score=-[...buildTotals(r,state.hero).totals.keys()].filter(k=>allowed.has(k)&&!state.simConditions.has(k)).length;
+  if(mode==='saved')score=-Number(saved.has(mySetKey(r)));
+  return {score,r}
+ });
+ scores.sort((a,b)=>a.score-b.score||a.r.searchOrder-b.r.searchOrder);
+ scores.forEach(({r},i)=>state.simResults[i]=r);
+ state.simResultPage=0;state.simSelectedResult=state.simResults.length?0:-1;
+ renderSimResults();$('#simResultList').scrollTop=0;
+}
+function visibleSets(){
+ const hero=Number($('#setHero')?.value),q=String($('#setQuery')?.value||'').trim().normalize('NFKC').toLowerCase();
+ return mySets.filter(s=>(!hero||s.hero===hero)&&s.name.normalize('NFKC').toLowerCase().includes(q))
+}
+
 
 function renderSimResults(){const pages=Math.max(1,Math.ceil(state.simResults.length/50));state.simResultPage=Math.min(state.simResultPage,pages-1);$('#simResultPages').innerHTML='<button class="btn" id="simPagePrev" '+(!state.simResultPage?'disabled':'')+'>前へ</button> '+(state.simResultPage+1)+' / '+pages+'ページ <button class="btn" id="simPageNext" '+(state.simResultPage>=pages-1?'disabled':'')+'>次へ</button>';$('#simPagePrev').onclick=()=>{state.simResultPage--;renderSimResults()};$('#simPageNext').onclick=()=>{state.simResultPage++;renderSimResults()};renderSimBenefitPreview();if(!$('#simResultList'))return;$('#simResultCount').textContent=state.simResults.length?`(${state.simResults.length}件)`:'';if(!state.simResults.length){$('#simResultList').innerHTML=(window.NR_I18N?.sourceText($('#simSearchStatus'))||$('#simSearchStatus').textContent).includes('検索完了')?'<div class="sim-empty">条件に合う構成はありません。検索条件や除外する効果を見直してください。</div>':'<div class="sim-empty">検索後に結果を表示します。</div>';$('#simResultDetail').innerHTML='<div class="sim-empty">左の検索結果を選択してください。</div>';return}$('#simResultList').innerHTML=state.simResults.slice(state.simResultPage*50,(state.simResultPage+1)*50).map((r,j)=>{const i=state.simResultPage*50+j;return `<button class="sim-result-item ${i===state.simSelectedResult?'active':''} ${mySetSaved(r)?'is-saved':''}" data-sim-result="${i}"><div class="sim-result-top"><span class="sim-vessel-name">${esc(r.vessel.name)}${mySetSaved(r)?'<span class="saved-badge">保存済み</span>':''}</span><span class="sim-color-row">${r.vessel.slots.slice(0,3).map(simColorChip).join('')}<span class="sim-divider"></span>${r.vessel.slots.slice(3).map(simColorChip).join('')}</span></div><div class="sim-demerits">${simDemeritSummary(r)}</div></button>`}).join('');document.querySelectorAll('[data-sim-result]').forEach(b=>b.onclick=()=>{state.simSelectedResult=Number(b.dataset.simResult);renderSimResults()});renderSimDetail(state.simResults[state.simSelectedResult])}
 const MYSETS_STORAGE_KEY='nightreign_relic_mysets_v1';
@@ -1200,9 +1271,9 @@ function loadMySets(){
 function saveCurrentMySet(){
  const result=state.simResults[state.simSelectedResult];if(!result||mySetSaved(result))return;
  const entry={id:crypto.randomUUID(),name:($('#mySetName')?.value||'').trim().slice(0,80)||`${HERO_NAMES[state.hero]||'キャラクター'} / ${result.vessel.name}`,hero:state.hero,profile:mySetProfile(),createdAt:new Date().toISOString(),result:JSON.parse(JSON.stringify(result)),key:mySetKey(result)};
- if(writeMySets([...mySets,entry])){mySetSelectedId=entry.id;renderSimResults();renderMySets();}
+ if(writeMySets([...mySets,entry])){mySetSelectedId=entry.id;if($('#setHero'))$('#setHero').value=$('#setQuery').value='';renderSimResults();renderMySets();}
 }
-function moveMySet(id,delta){const next=[...mySets],i=next.findIndex(s=>s.id===id),j=i+delta;if(i<0||j<0||j>=next.length)return;[next[i],next[j]]=[next[j],next[i]];if(writeMySets(next))renderMySets();}
+function moveMySet(id,delta){const next=[...mySets],i=next.findIndex(s=>s.id===id),rows=visibleSets(),j=next.indexOf(rows[rows.indexOf(next[i])+delta]);if(i<0||j<0||j>=next.length)return;[next[i],next[j]]=[next[j],next[i]];if(writeMySets(next))renderMySets();}
 function renameMySet(id,value){const name=String(value||'').trim().slice(0,80);if(!name||!mySets.some(s=>s.id===id))return false;if(!writeMySets(mySets.map(s=>s.id===id?{...s,name}:s)))return false;renderMySets();return true;}
 function deleteMySet(id){if(writeMySets(mySets.filter(s=>s.id!==id))){if(mySetSelectedId===id)mySetSelectedId=null;renderMySets();renderSimResults();}}
 function mySetMissingCount(s){if(s.profile.player!==state.player||s.profile.slot!==state.slot)return null;return s.result.relics.filter(r=>JSON.stringify(mySetRelicIdentity(state.relics.get(r.ga)||{}))!==JSON.stringify(mySetRelicIdentity(r))).length;}
@@ -1233,14 +1304,20 @@ function applyMySet(s){
  replaceHeroConditions(entries);
  renderHeroes();renderPresets();renderCandidatePane(-1);
  $('[data-app-tab="simulator"]').click();
+ const missing=new Set(),ignored=new Set(),keys=activeIgnoredKeys();
+ for(const {id,relic} of simEffectiveRecords(s.result.relics)){
+  const k=simEffectKeyFor(id,relic);if(!state.simConditions.has(k))(isEffectIgnored(id,keys)?ignored:missing).add(k);
+ }
+ if($('#applyNote'))$('#applyNote').innerHTML='<span>反映済み</span> '+entries.length+' · <span>評価対象外</span> '+ignored.size+' · <span>反映不可</span> '+missing.size;
  window.scrollTo({top:0,behavior:'instant'});
 }
 function renderMySets(){
  const host=$('#mySetList');if(!host)return;
+ const rows=visibleSets();if(mySets.length&&!rows.length){host.innerHTML='<p class="sim-empty">該当するマイセットはありません。</p>';$('#mySetDetail').innerHTML='';return}
  if(!mySets.length){host.innerHTML='<div class="sim-empty">保存した構成はありません。検索結果の「遺物構成を保存」から追加できます。</div>';$('#mySetDetail').innerHTML='';return;}
- if(!mySets.some(s=>s.id===mySetSelectedId))mySetSelectedId=mySets[0].id;
+ if(!rows.some(s=>s.id===mySetSelectedId))mySetSelectedId=rows[0].id;
  const listTop=host.parentElement?.scrollTop||0;
- host.innerHTML=mySets.map((s,i)=>`<article class="myset-row ${s.id===mySetSelectedId?'active':''}"><button class="myset-select" data-myset-select="${esc(s.id)}"><strong translate="no">${esc(s.name)}</strong><span>${esc(HERO_NAMES[s.hero]||'')} / ${esc(s.result.vessel.name)}</span><small><span translate="no">${esc(s.profile.player)}</span> · <span>セーブ枠 ${Number(s.profile.slot)+1}</span></small></button><div class="myset-actions"><button class="btn" data-myset-up="${esc(s.id)}" ${i===0?'disabled':''} aria-label="${esc(s.name)}を上へ">↑</button><button class="btn" data-myset-down="${esc(s.id)}" ${i===mySets.length-1?'disabled':''} aria-label="${esc(s.name)}を下へ">↓</button><button class="btn danger" data-myset-delete="${esc(s.id)}">削除</button></div></article>`).join('');
+ host.innerHTML=rows.map((s,i)=>`<article class="myset-row ${s.id===mySetSelectedId?'active':''}"><button class="myset-select" data-myset-select="${esc(s.id)}"><strong translate="no">${esc(s.name)}</strong><span>${esc(HERO_NAMES[s.hero]||'')} / ${esc(s.result.vessel.name)}</span><small><span translate="no">${esc(s.profile.player)}</span> · <span>セーブ枠 ${Number(s.profile.slot)+1}</span></small></button><div class="myset-actions"><button class="btn" data-myset-up="${esc(s.id)}" ${i===0?'disabled':''} aria-label="${esc(s.name)}を上へ">↑</button><button class="btn" data-myset-down="${esc(s.id)}" ${i===rows.length-1?'disabled':''} aria-label="${esc(s.name)}を下へ">↓</button><button class="btn danger" data-myset-delete="${esc(s.id)}">削除</button></div></article>`).join('');
  if(host.parentElement)host.parentElement.scrollTop=listTop;
  const selected=mySets.find(s=>s.id===mySetSelectedId),missing=mySetMissingCount(selected);
  $('#mySetDetail').innerHTML=`<form id="renameMySetForm" class="myset-save"><label>マイセット名<input id="editMySetName" value="${esc(selected.name)}" maxlength="80" required></label><button class="btn primary" type="submit">名前を保存</button><button type="button" class="btn" id="applyMySet">シミュレーターに反映</button></form>${missing===null?'<p class="note">別のセーブ枠から保存した構成です。</p>':missing?`<p class="note">現在のセーブで一致する遺物を確認できない枠が${missing}個あります。保存時の構成を表示しています。</p>`:''}${simDetailHtml(selected.result,selected.hero)}`;
@@ -1252,15 +1329,17 @@ function renderMySets(){
  document.querySelectorAll('[data-myset-delete]').forEach(b=>b.onclick=()=>{const s=mySets.find(s=>s.id===b.dataset.mysetDelete);if(s&&showConfirm(`「${s.name}」をマイセットから削除しますか？`))deleteMySet(s.id);});
 }
 function simDetailHtml(result,hero=state.hero){
+ const mark=arguments.length===1;
  const seen=new Set();
  const labels={start_skill:'開始戦技',start_affinity:'開始属性・状態異常',start_magic:'開始魔術・祈祷',weapon_find:'武器種発見'};
  function card(r,i){const m=relicMeta(r.relicId);const effects=(r.effects||[]).map(id=>{
   const rule=simRuleMasterForEffect(id,r),group=String(rule?.conflictGroup||'').toLowerCase();
-  if(rule?.ruleType!=='LEFTMOST_WINS'||!labels[group])return `<div>${esc(effectName(id))}</div>`;
+  const badge=mark&&state.simConditions.has(simEffectKeyFor(id,r))?'<span class="match-mark" title="検索条件">✓</span>':'';
+  if(rule?.ruleType!=='LEFTMOST_WINS'||!labels[group])return `<div>${badge}${esc(effectName(id))}</div>`;
   const key=hero===6&&(group==='start_skill'||group==='start_magic')?'revenant_start':group,applied=!seen.has(key);seen.add(key);
-  return `<div class="priority-effect priority-${group} ${applied?'is-applied':'is-inactive'}"><span class="priority-label">${labels[group]} · ${applied?'適用':'左側優先で未適用'}</span>${esc(effectName(id))}</div>`;
+  return `<div class="priority-effect priority-${group} ${applied?'is-applied':'is-inactive'}"><span class="priority-label">${labels[group]} · ${applied?'適用':'左側優先で未適用'}</span>${applied?badge:""}${esc(effectName(id))}</div>`;
  }).join('');return `<div class="sim-detail-relic"><div class="sim-detail-head"><span class="dot" style="background:${COLOR_HEX[m.color]||'#999'}"></span><span class="sim-detail-name">Slot ${i%3+1}：${esc(m.name)}</span>${!m.known?'<span class="deep">判定不能</span>':m.deep?'<span class="deep">深層</span>':''}</div><div class="sim-detail-effects">${effects}${(r.curses||[]).map(id=>`<div class="sim-detail-curse">${esc(effectName(id))}</div>`).join('')}</div></div>`;}
- return `<div class="sim-detail-group"><div class="sim-detail-group-title">通常遺物</div>${result.relics.slice(0,3).map((r,i)=>card(r,i)).join('')}</div><div class="sim-detail-group"><div class="sim-detail-group-title">深層遺物</div>${result.relics.slice(3).map((r,i)=>card(r,i+3)).join('')}</div>`;
+ return totalPanel(result,hero)+`<div class="sim-detail-group"><div class="sim-detail-group-title">通常遺物</div>${result.relics.slice(0,3).map((r,i)=>card(r,i)).join('')}</div><div class="sim-detail-group"><div class="sim-detail-group-title">深層遺物</div>${result.relics.slice(3).map((r,i)=>card(r,i+3)).join('')}</div>`;
 }
 function renderSimDetail(result){
  const host=$('#simResultDetail');if(!result){host.innerHTML='<div class="sim-empty">左の検索結果を選択してください。</div>';return;}
@@ -1303,7 +1382,7 @@ function renderPresets(){
   $('#presetList').innerHTML=`<div class="preset-grid"><article class="preset"><div class="preset-head"><div class="preset-title">${p.name?'<span translate="no">'+esc(p.name)+'</span>':'<span style="color:#8e98a7">名称なし</span>'}</div><div class="preset-meta"><span>${esc(HERO_NAMES[p.heroId]||`ID${p.heroId}`)}</span><span>登録：${formatDate(p.timestamp)}</span><span>Vessel ID：${p.vesselId}</span><span>Preset #${p.index+1}</span></div></div><div class="section"><div class="section-title">通常遺物</div>${[0,1,2].map(i=>relicCard(p,i)).join('')}</div><div class="section"><div class="section-title">深層遺物</div>${[3,4,5].map(i=>relicCard(p,i)).join('')}</div></article></div>`;
   bindRelicClicks();
 }
-async function importFile(file){simInvalidateSearch();$('#saveStatus').textContent='解析中…';$('#saveStatus').className='pill';try{if(file.size>128*1024*1024)throw new Error('セーブファイルが大きすぎます。');const entries=await unpackBnd4(await file.arrayBuffer());const slots=[];for(let i=0;i<Math.min(10,entries.length);i++){try{const s=parseSlot(entries[i]);if(s.owned)slots.push({i,...s})}catch(e){console.warn('slot',i,e)}}if(!slots.length)throw new Error('遺物を含むキャラクタースロットを検出できませんでした。');slots.sort((a,b)=>b.owned-a.owned);const s=slots[0];simInvalidateSearch();state.player=s.player||`Slot ${s.i+1}`;state.slot=s.i;state.saveName=file.name;state.relics=s.relicMap;renderRelicMetadataNotice();state.presets=parsePresets(entries[s.i]);state.hero=state.presets.some(p=>p.heroId===state.hero)?state.hero:(state.presets[0]?.heroId||1);activateSimConditionsForHero(state.hero);state.currentPresetPos=0;state.selectedGa=0;state.selectedSlot=-1;state.workingPresets.clear();state.simResults=[];state.simSelectedResult=-1;$('#saveStatus').textContent=`読込済み：${file.name}`;$('#saveStatus').className='pill ok';$('#playerStatus').textContent=`プレイヤー：${state.player}`;$('#presetStatus').textContent=`プリセット：${state.presets.length}件`;renderHeroes();renderPresets();renderCandidatePane(-1);updateIgnoreButtons();renderSimulator();persistAppState()}catch(e){console.error(e);$('#saveStatus').textContent='読込失敗';$('#saveStatus').className='pill err';showAlert('セーブ解析に失敗しました。\n\n'+e.message)}}
+async function importFile(file){const button=$('#importBtn');if(button.disabled)return;button.disabled=true;$('#saveStatus').textContent='解析中…';$('#saveStatus').className='pill';try{if(file.size>128*1024*1024)throw new Error('セーブファイルが大きすぎます。');const entries=await unpackBnd4(await file.arrayBuffer());const slots=[];for(let i=0;i<Math.min(10,entries.length);i++){try{const s=parseSlot(entries[i]);if(s.owned)slots.push({i,...s})}catch(e){console.warn('slot',i,e)}}if(!slots.length)throw new Error('遺物を含むキャラクタースロットを検出できませんでした。');slots.sort((a,b)=>b.owned-a.owned);const s=slots[0],presets=parsePresets(entries[s.i]);simInvalidateSearch();state.player=s.player||`Slot ${s.i+1}`;state.slot=s.i;state.saveName=file.name;state.relics=s.relicMap;renderRelicMetadataNotice();state.presets=presets;state.hero=state.presets.some(p=>p.heroId===state.hero)?state.hero:(state.presets[0]?.heroId||1);activateSimConditionsForHero(state.hero);state.currentPresetPos=0;state.selectedGa=0;state.selectedSlot=-1;state.workingPresets.clear();state.simResults=[];state.simSelectedResult=-1;$('#saveStatus').textContent=`読込済み：${file.name}`;$('#saveStatus').className='pill ok';$('#playerStatus').textContent=`プレイヤー：${state.player}`;$('#presetStatus').textContent=`プリセット：${state.presets.length}件`;renderHeroes();renderPresets();renderCandidatePane(-1);updateIgnoreButtons();renderSimulator();renderMySets();persistAppState()}catch(e){console.error(e);$('#saveStatus').textContent=state.relics.size?'読込失敗（前回のデータを使用中）':'読込失敗';$('#saveStatus').className='pill err';showAlert('セーブ解析に失敗しました。\n\n'+e.message)}finally{button.disabled=false}}
 $('#importBtn').onclick=async()=>{
  if(!window.showOpenFilePicker)return $('#fileInput').click();
  let file;
@@ -1348,6 +1427,9 @@ document.querySelectorAll('[data-app-tab]').forEach(btn=>btn.onclick=()=>{
   requestAnimationFrame(updateStickyOffsets);
   persistAppState();
 });
+$('#setHero').innerHTML+=Object.entries(HERO_NAMES).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('');
+$('#setHero').onchange=$('#setQuery').oninput=()=>{renderMySets();$('#mySetList').parentElement.scrollTop=0};
+$('#sortBuilds').onchange=sortResults;
 $('#prevPresetBtn').onclick=()=>changePreset(state.currentPresetPos-1);
 $('#nextPresetBtn').onclick=()=>changePreset(state.currentPresetPos+1);
 $('#presetSelect').onchange=e=>changePreset(Number(e.target.value));
@@ -1381,6 +1463,56 @@ $('#ignoreSearch').oninput=renderIgnoreModal;
 document.querySelectorAll('[data-ignore-category]').forEach(b=>b.onclick=()=>{state.ignoreCategory=b.dataset.ignoreCategory;renderIgnoreModal()});
 $('#ignoreSelectedOnly').onclick=()=>{state.ignoreSelectedOnly=!state.ignoreSelectedOnly;renderIgnoreModal()};
 $('#ignoreClearBtn').onclick=()=>{if(state.ignoreMode==='global')state.globalIgnored.clear();else heroIgnoredSet(state.hero).clear();simIgnoreSettingsChanged();renderIgnoreModal();updateIgnoreButtons();renderPresets();if(state.selectedSlot>=0)renderCandidatePane(state.selectedSlot);renderSimulator();persistAppState()};
+function backupSettings(){
+ return {format:'nrba-1',sets:mySets,global:[...state.globalIgnored],heroes:[...state.heroIgnored].map(([h,v])=>[h,[...v]]),conditions:[...state.simConditionsByHero].map(([h,v])=>[h,[...v]]),mode:state.simSearchMode}
+}
+function decodeBackup(data){
+ function check(ok){if(!ok)throw Error('invalid backup')}
+ const num=Number.isSafeInteger,str=x=>typeof x==='string',arr=Array.isArray;
+ const hero=h=>num(h)&&h>=0&&h<=10;
+ check(data?.format==='nrba-1'&&arr(data.sets)&&['50','100','all'].includes(data.mode));
+ const ids=new Set();
+ for(const s of data.sets){
+  check(str(s.id)&&s.id&&!ids.has(s.id)&&str(s.name)&&hero(s.hero)&&s.hero&&str(s.profile.player)&&num(s.profile.slot));ids.add(s.id);
+  const {vessel,relics}=s.result;
+  check(str(vessel.name)&&arr(vessel.slots)&&vessel.slots.length===6&&vessel.slots.every(str));
+  check(arr(relics)&&relics.length===6&&relics.every(r=>num(r.ga)&&num(r.relicId)&&arr(r.effects)&&r.effects.every(num)&&arr(r.curses)&&r.curses.every(num)));
+  s.key=mySetKey(s.result,s.hero,s.profile)
+ }
+ function ignores(a){check(arr(a)&&a.every(str));return new Set(a)}
+ function byHero(a,fn){check(arr(a));return new Map(a.map(([h,v])=>{check(hero(h)&&arr(v));return [h,fn(v)]}))}
+ const conditions=byHero(data.conditions,a=>new Map(a.map(([k,c])=>{
+  check(str(k)&&c.key===k&&str(c.label)&&['rank_sum','count','boolean','unique_level'].includes(c.rule));
+  check(['count','rank_sum'].includes(c.rule)?num(c.value)&&c.value>=0&&c.value<=999:c.value==null);
+  return [k,c]
+ })));
+ return {globalIgnored:ignores(data.global),heroIgnored:byHero(data.heroes,ignores),simConditionsByHero:conditions,simSearchMode:data.mode}
+}
+$('#exportSettings').onclick=()=>{
+ const link=document.createElement('a');
+ link.download='Nightreign-settings.json';link.href=URL.createObjectURL(new Blob([JSON.stringify(backupSettings())],{type:'application/json'}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+};
+$('#restoreSettings').onclick=()=>$('#backupInput').click();
+$('#backupInput').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ try{
+  if(file.size>16000000)throw Error();
+  const data=JSON.parse(await file.text()),next=decodeBackup(data);
+  if(!showConfirm(window.NR_I18N.t('マイセット')+' × '+data.sets.length+'\n'+window.NR_I18N.t('設定とマイセットを上書きし、結果の除外を解除しますか？')))return;
+  const previous={...state},old=localStorage.getItem(MYSETS_STORAGE_KEY);
+  localStorage.setItem(MYSETS_STORAGE_KEY,JSON.stringify({v:1,sets:data.sets}));
+  Object.assign(state,next,{simBenefitExclusionsByHero:new Map(),simDemeritExclusionsByHero:new Map()});
+  state.simConditions=simConditionsForHero();removeIgnoredSimConditions();
+  if(!persistAppState()){
+   Object.assign(state,previous);
+   if(old===null)localStorage.removeItem(MYSETS_STORAGE_KEY);else localStorage.setItem(MYSETS_STORAGE_KEY,old);
+   throw Error()
+  }
+  location.reload()
+ }catch{showAlert('復元できません。ファイルと保存容量を確認してください。')}
+};
+
 loadMySets();
 restoreAppState();
 renderMySets();
