@@ -1,4 +1,5 @@
 (async()=>{'use strict';
+// --- src/bootstrap.js ---
 const fetchJson=async path=>{const res=await fetch(path,{cache:'no-store'});if(!res.ok)throw new Error(`データ読込失敗: ${path} (${res.status})`);return res.json()};
 const [BUILTIN_STRUCT,MASTER_DATA_SNAPSHOT,EFFECT_RULE_MASTER,EFFECT_IDENTITIES,EN_NAMES]=await Promise.all([fetchJson('./data/relic-struct.json'),fetchJson('./data/effect-base-master.json'),fetchJson('./data/effect-rule-master.json'),fetchJson('./data/effect-identities.json'),fetchJson('./data/names.en.json')]);
 window.NR_I18N?.configure(MASTER_DATA_SNAPSHOT,EN_NAMES);
@@ -13,6 +14,8 @@ const AES_KEY=new Uint8Array([0x18,0xf6,0x32,0x66,0x05,0xbd,0x17,0x8a,0x55,0x24,
 
 
 const state={player:'',slot:-1,saveName:'',relics:new Map(),presets:[],hero:0,globalIgnored:new Set(),heroIgnored:new Map(),ignoreMode:'global',ignoreCategory:'all',ignoreSelectedOnly:false,selectedGa:0,selectedSlot:-1,currentPresetPos:0,workingPresets:new Map(),simConditionsByHero:new Map(),simConditions:new Map(),simDemeritExclusionsByHero:new Map(),simBenefitExclusionsByHero:new Map(),simSearchMode:"50",simResultPage:0,simAdditionalCandidates:[],simAdditionalStats:null,simAdditionalCancelRequested:false,simResults:[],simSelectedResult:-1};
+
+// --- src/search-state.js ---
 let simBenefitDraft=null,simBenefitSearchExclusions=null;
 function simBenefitFilterState(){const h=Number(state.hero)||0,sig=simConditionSignature();let s=state.simBenefitExclusionsByHero.get(h);if(!s||s.signature!==sig){s={signature:sig,items:new Map()};state.simBenefitExclusionsByHero.set(h,s)}return s.items;}
 function simBenefitIdentity(id,relic){const rule=simRuleMasterForEffect(id,relic);if(!rule)return null;const ranked=rule.uiMode==='RANK_SUM'||rule.ruleType==='UNIQUE_LEVEL';return rule.masterKey+(ranked?':rank:'+(effectInfo(id).level??0):'')+':scope:'+(relicMeta(relic.relicId).deep?'deep':'normal');}
@@ -101,6 +104,8 @@ function simIgnoreSettingsChanged(){
  persistAppState();
  renderSimulator();
 }
+
+// --- src/storage.js ---
 function showAlert(message){alert(window.NR_I18N?.t(message)||message)}
 function showConfirm(message){return confirm(window.NR_I18N?.t(message)||message)}
 const STORAGE_KEY='nightreign_relic_build_assistant_phase2_v2';
@@ -156,6 +161,8 @@ function restoreAppState(){
     return true;
   }catch(e){console.warn('保存状態の復元に失敗しました',e);return false}
 }
+
+// --- src/effect-rules.js ---
 const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function u32(dv,o){return dv.getUint32(o,true)}
 function relicMeta(id){const v=BUILTIN_STRUCT.r[id],known=Array.isArray(v)&&Number.isInteger(v[0])&&v[0]>=0&&v[0]<=3&&(v[1]===0||v[1]===1);return {name:MASTER_DATA_SNAPSHOT.relicNames[id]||`遺物 #${id}`,known,color:known?v[0]:null,deep:known?Boolean(v[1]):null}}
@@ -176,6 +183,8 @@ function demeritLabel(key){return key.startsWith('demerit:')?effectName(Number(k
 function migrateDemeritKeys(keys){return new Set([...keys].map(k=>EFFECT_IDENTITIES.legacyDemerit[k]||(/^Effect \d+$/.test(k)?`demerit:${k.slice(7)}`:k)))}
 function activeIgnoredKeys(){return new Set([...state.globalIgnored,...(state.hero?heroIgnoredSet(state.hero):[])])}
 function isEffectIgnored(id,keys=activeIgnoredKeys()){return keys.has(effectIgnoreKey(effectInfo(id)))}
+
+// --- src/optimizer.js ---
 function comparableRelic(ga){const r=state.relics.get(ga);if(!r)return null;const m=relicMeta(r.relicId);if(!m.known)return null;return {...r,name:m.name,color:m.color,deep:m.deep,effectInfos:(r.effects||[]).map(id=>({...effectInfo(id),optimizerDeep:m.deep})),curseInfos:(r.curses||[]).map(effectInfo)}}
 function optimizerRule(e){
  const rules=(EFFECT_RULES_BY_ID.get(Number(e.id))||[]).filter(r=>e.optimizerDeep===undefined?true:e.optimizerDeep?r.deepAvailable:r.normalAvailable);
@@ -247,6 +256,7 @@ function relationCandidateClasses(rel,candidate){
   return classes
 }
 
+// --- src/save-parser.js ---
 async function aesDecrypt(enc){if(!globalThis.crypto?.subtle)throw new Error('Web Crypto API が利用できません。');const iv=enc.slice(0,16),payload=enc.slice(16);const key=await crypto.subtle.importKey('raw',AES_KEY,{name:'AES-CBC'},false,['decrypt']);const dec=await crypto.subtle.decrypt({name:'AES-CBC',iv},key,payload);return new Uint8Array(dec)}
 async function unpackBnd4(buf){const a=new Uint8Array(buf);if(String.fromCharCode(...a.slice(0,4))!=='BND4')throw new Error('PC版のBND4セーブではありません。');const dv=new DataView(buf),count=dv.getInt32(12,true);if(count<1||count>64)throw new Error('BND4エントリ数が不正です。');const out=[];for(let i=0;i<count;i++){const p=64+32*i,size=dv.getInt32(p+8,true),off=dv.getInt32(p+16,true);if(size<=16||off<=0||off+size>a.length)throw new Error(`BND4 entry ${i} bounds error`);out.push(await aesDecrypt(a.slice(off,off+size)))}return out}
 function findBytes(h,n,start=0){outer:for(let i=start;i<=h.length-n.length;i++){for(let j=0;j<n.length;j++)if(h[i+j]!==n[j])continue outer;return i}return -1}
@@ -254,6 +264,8 @@ function parseSlot(a){const dv=new DataView(a.buffer,a.byteOffset,a.byteLength);
 function parsePresets(a){const magic=new Uint8Array([0xC2,0x00,0x03,0x00,0x00,0x2C,0x00,0x00,0x03,0x00,0x0A,0x00,0x04,0x00,0x46,0x00,0x64,0x00,0x00,0x00]);const found=findBytes(a,magic);if(found<0)return[];const dv=new DataView(a.buffer,a.byteOffset,a.byteLength);let cursor=found+magic.length;cursor+=10*(8+4*28);while(cursor+4<=a.length){const v=u32(dv,cursor);if(v===0){cursor+=4;break}if(cursor+28>a.length)throw new Error('Vessel block範囲外');cursor+=28}const out=[];let zeroSeen=false;const td=new TextDecoder('utf-16le');for(let i=0;i<100&&cursor+80<=a.length;i++,cursor+=80){const heroId=a[cursor+1],counter=a[cursor+3];const rawName=td.decode(a.slice(cursor+4,cursor+40));const name=rawName.replace(/\0+$/,'');const vesselId=u32(dv,cursor+44);const relics=[];for(let k=0;k<6;k++)relics.push(u32(dv,cursor+48+k*4));const lo=u32(dv,cursor+72),hi=u32(dv,cursor+76);const timestamp=BigInt(hi)*4294967296n+BigInt(lo);if(heroId>=1&&heroId<=10)out.push({index:i,heroId,counter,name,vesselId,relics,timestamp});if(counter===0){if(zeroSeen)break;zeroSeen=true}}return out}
 function filetimeDate(ft){if(!ft)return null;const ms=Number(ft/10000n)-11644473600000;const d=new Date(ms);return Number.isNaN(d.getTime())?null:d}
 function formatDate(ft){const d=filetimeDate(ft);if(!d)return '日時不明';return new Intl.DateTimeFormat('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(d)}
+
+// --- src/relic-cards.js ---
 function relicEffectsHtml(r,{ignoredKeys=null,classes=null}={}){
   const eff=(r.effects||[]).map((id,i)=>{
     let cls=classes?.[i]||'';
@@ -276,6 +288,8 @@ function relicCard(p,slotIndex){
     ${replaced&&originalMeta?`<div class="original-note">← 元：${esc(originalMeta.name)}</div>`:''}
   </div>`
 }
+
+// --- src/ignore-settings.js ---
 function heroIgnoredSet(heroId){if(!state.heroIgnored.has(heroId))state.heroIgnored.set(heroId,new Set());return state.heroIgnored.get(heroId)}
 function activeIgnoredSet(){return activeIgnoredKeys()}
 function updateIgnoreButtons(){
@@ -436,6 +450,8 @@ function openIgnore(mode){
   state.ignoreMode=mode;state.ignoreCategory='all';state.ignoreSelectedOnly=false;$('#ignoreSearch').value='';
   renderIgnoreModal();$('#ignoreModal').classList.remove('hidden');
 }
+
+// --- src/preset-view.js ---
 function renderOriginalBlock(base,ignored){
   const m=relicMeta(base.relicId);
   return `<div class="relic"><div class="relic-head"><span class="dot" style="background:${COLOR_HEX[m.color]||'#999'}"></span><span class="relic-name">${esc(m.name)}</span>${!m.known?'<span class="deep">判定不能（色・通常／深層）</span>':m.deep?'<span class="deep">深層</span>':''}<span class="rid">#${base.relicId} / 0x${base.ga.toString(16).padStart(8,'0')}</span></div>${relicEffectsHtml(base,{ignoredKeys:ignored})}</div>`
@@ -499,6 +515,7 @@ function changePreset(pos){
   renderCandidatePane(-1);
 }
 
+// --- src/vessels.js ---
 const SIM_CATEGORY_ORDER=['status','attack','skill_arts','magic','defense','resist','heal','action','starting_weapon','starting_enchant','starting_magic','starting_item','map_environment','team','character_special','weapon'];
 const SIM_CATEGORY_LABELS={status:'能力値',attack:'攻撃力',skill_arts:'スキル／アーツ',magic:'魔術／祈祷',defense:'カット率',resist:'状態異常耐性',heal:'回復',action:'アクション',starting_weapon:'開始ボーナス：武器（戦技）',starting_enchant:'開始ボーナス：武器（付加）',starting_magic:'開始ボーナス：武器（魔術／祈祷）',starting_item:'出撃時のアイテム',map_environment:'マップ環境',team:'チームメンバー',character_special:'キャラクター固有',weapon:'特定武器のみ'};
 const SIM_SHARED_VESSELS=[
@@ -516,6 +533,8 @@ const SIM_VESSELS={
 9:[{name:"Scholar's Chalice",slots:['red','blue','any','red','yellow','yellow']},{name:"Scholar's Goblet",slots:['blue','green','yellow','blue','green','yellow']},{name:"Scholar's Urn",slots:['red','red','yellow','red','red','yellow']},{name:"Sealed Scholar's Urn",slots:['yellow','red','red','green','blue','blue']},{name:"Soot-Covered Scholar's Urn",slots:['blue','green','green','blue','green','green']},{name:"Decrepit Scholar's Goblet",slots:['blue','blue','green','blue','blue','green']},{name:"Forgotten Scholar's Goblet",slots:['yellow','green','blue','red','green','any']},...SIM_SHARED_VESSELS],
 10:[{name:"Undertaker's Chalice",slots:['green','yellow','any','blue','green','yellow']},{name:"Undertaker's Goblet",slots:['red','yellow','yellow','red','yellow','yellow']},{name:"Undertaker's Urn",slots:['blue','green','green','blue','green','green']},{name:"Sealed Undertaker's Urn",slots:['green','green','blue','yellow','red','red']},{name:"Soot-Covered Undertaker's Urn",slots:['red','red','blue','red','red','blue']},{name:"Decrepit Undertaker's Goblet",slots:['red','blue','blue','red','blue','blue']},{name:"Forgotten Undertaker's Goblet",slots:['yellow','yellow','red','blue','yellow','green']},...SIM_SHARED_VESSELS]
 };
+
+// --- src/catalog.js ---
 function simBaseLabel(name){return ignoreBaseLabel(name).replace(/\s*[（(](?:通常|深層)[）)]\s*$/,'').trim()}
 function simRuleMasterForEffect(id,relic){
  const meta=relicMeta(relic.relicId);if(!meta.known)return null;
@@ -587,6 +606,8 @@ function simCatalog(){
  }
  return [...map.values()].sort((a,b)=>(a.master.displayOrder??999999)-(b.master.displayOrder??999999)||a.display.localeCompare(b.display,'ja'));
 }
+
+// --- src/condition-view.js ---
 function simRenderHeroes(){
  const ids=Object.keys(HERO_NAMES).map(Number);const html=state.relics.size?ids.map(id=>`<button class="hero-btn ${state.hero===id?'active':''}" data-sim-hero="${id}">${esc(HERO_NAMES[id])}</button>`).join(''):'<span class="muted">セーブ読込後に表示します。</span>';$('#simHeroList').innerHTML=html;
  document.querySelectorAll('[data-sim-hero]').forEach(b=>b.onclick=()=>{state.hero=Number(b.dataset.simHero);activateSimConditionsForHero(state.hero);simDemeritFilterState(state.hero);state.simAdditionalCandidates=[];state.simAdditionalStats=null;state.currentPresetPos=0;state.selectedGa=0;state.selectedSlot=-1;state.simResults=[];state.simSelectedResult=-1;renderHeroes();renderPresets();renderCandidatePane(-1);updateIgnoreButtons();renderSimulator();requestAnimationFrame(updateStickyOffsets);persistAppState();});
@@ -683,6 +704,8 @@ function renderSimulator(){simRenderHeroes();updateIgnoreButtons();if(!state.rel
  });
  document.querySelectorAll('[data-sim-value]').forEach(sel=>sel.onchange=()=>{const k=sel.dataset.simValue,c=state.simConditions.get(k);if(c){const next=Number(sel.value);if(c.value!==next){c.value=next;state.simConditions.set(k,c);simSearchConditionsChanged();renderConditions(cat);persistAppState();renderSimResults()}}});
  renderSimAdditionalCandidates();renderSimDemeritFilter();renderSimResults();}
+
+// --- src/search-engine.js ---
 function simColorIndex(name){return {red:0,blue:1,yellow:2,green:3}[name]}
 function simRelicFitsSlot(r,slotColor,slotIndex){const m=relicMeta(r.relicId);if(!m.known)return false;if((slotIndex<3&&m.deep)||(slotIndex>=3&&!m.deep))return false;if(slotColor==='any')return true;return m.color===simColorIndex(slotColor)}
 function simConflictGroup(name){
@@ -828,6 +851,7 @@ function simMaterializeGroupPattern(vessel,groups,limit){
  rec(0);return out
 }
 
+// --- src/additional-search.js ---
 function simAdditionalUniverse(cat){
  const out=new Map(),existing=state.simConditions;
  const activeConflictGroups=new Set();
@@ -1064,6 +1088,8 @@ async function runSimulatorAdditionalSearch(){
   if(host)host.textContent=`${timeLimit?"60秒の安全停止":"中断"} / ${patterns.toLocaleString()}探索パターン / ${progress.actual.toLocaleString()}実構成 / ${elapsed}`;
  }
 }
+
+// --- src/simulator.js ---
 async function simMaterializeGroupPatternAsync(vessel,groups,limit,revision){
  let ticks=0;
  const out=[],chosen=Array(6),used=new Set();
@@ -1134,6 +1160,8 @@ async function runSimulatorSearch(){
  Object.defineProperty(state.simResults,'complete',{value:!capped&&!timedOut&&!state.simAdditionalCancelRequested});if(timedOut)$('#simSearchStatus').dataset.safetyStop='true';else delete $('#simSearchStatus').dataset.safetyStop;state.simSelectedResult=state.simResults.length?0:-1;const elapsed=formatElapsed(performance.now()-searchStartedAt);
  $('#simSearchStatus').innerHTML=state.simAdditionalCancelRequested?`<div class="note">検索中断（全件未完了）：${state.simResults.length}件（検索時間：${elapsed}）</div>`:capped?`<div class="sim-limit-note">${state.simSearchMode==='all'?'安全上限2万件に到達しました（全件未完了）。':`${resultLimit}件で検索を打ち切りました。ほかにも結果がある可能性があります。`}検索時間：${elapsed}（${nodes.toLocaleString()}探索パターン / 成立パターン ${matchedPatterns.toLocaleString()}）</div>`:`<div class="note">検索完了：${state.simResults.length}件（${nodes.toLocaleString()}探索パターン / 成立パターン ${matchedPatterns.toLocaleString()} / 検索時間：${elapsed}）</div>`;if(timedOut)$('#simSearchStatus').innerHTML+='<div class="note">60秒の安全停止（全件未完了）</div>';renderSimDemeritFilter();renderSimResults();persistAppState()
 }
+
+// --- src/result-view.js ---
 function renderSimDemeritFilter(){
  const host=$('#simDemeritFilter');if(!host)return;
  const selected=simDemeritFilterState().keys;
@@ -1252,6 +1280,8 @@ function visibleSets(){
 
 
 function renderSimResults(){const pages=Math.max(1,Math.ceil(state.simResults.length/50));state.simResultPage=Math.min(state.simResultPage,pages-1);$('#simResultPages').innerHTML='<button class="btn" id="simPagePrev" '+(!state.simResultPage?'disabled':'')+'>前へ</button> '+(state.simResultPage+1)+' / '+pages+'ページ <button class="btn" id="simPageNext" '+(state.simResultPage>=pages-1?'disabled':'')+'>次へ</button>';$('#simPagePrev').onclick=()=>{state.simResultPage--;renderSimResults()};$('#simPageNext').onclick=()=>{state.simResultPage++;renderSimResults()};renderSimBenefitPreview();if(!$('#simResultList'))return;$('#simResultCount').textContent=state.simResults.length?`(${state.simResults.length}件)`:'';if(!state.simResults.length){$('#simResultList').innerHTML=(window.NR_I18N?.sourceText($('#simSearchStatus'))||$('#simSearchStatus').textContent).includes('検索完了')?'<div class="sim-empty">条件に合う構成はありません。検索条件や除外する効果を見直してください。</div>':'<div class="sim-empty">検索後に結果を表示します。</div>';$('#simResultDetail').innerHTML='<div class="sim-empty">左の検索結果を選択してください。</div>';return}$('#simResultList').innerHTML=state.simResults.slice(state.simResultPage*50,(state.simResultPage+1)*50).map((r,j)=>{const i=state.simResultPage*50+j;return `<button class="sim-result-item ${i===state.simSelectedResult?'active':''} ${mySetSaved(r)?'is-saved':''}" data-sim-result="${i}"><div class="sim-result-top"><span class="sim-vessel-name">${esc(r.vessel.name)}${mySetSaved(r)?'<span class="saved-badge">保存済み</span>':''}</span><span class="sim-color-row">${r.vessel.slots.slice(0,3).map(simColorChip).join('')}<span class="sim-divider"></span>${r.vessel.slots.slice(3).map(simColorChip).join('')}</span></div><div class="sim-demerits">${simDemeritSummary(r)}</div></button>`}).join('');document.querySelectorAll('[data-sim-result]').forEach(b=>b.onclick=()=>{state.simSelectedResult=Number(b.dataset.simResult);renderSimResults()});renderSimDetail(state.simResults[state.simSelectedResult])}
+
+// --- src/mysets.js ---
 const MYSETS_STORAGE_KEY='nightreign_relic_mysets_v1';
 let mySets=[],mySetSelectedId=null;
 function mySetProfile(){return {player:state.player,slot:state.slot};}
@@ -1328,6 +1358,8 @@ function renderMySets(){
  document.querySelectorAll('[data-myset-down]').forEach(b=>b.onclick=()=>moveMySet(b.dataset.mysetDown,1));
  document.querySelectorAll('[data-myset-delete]').forEach(b=>b.onclick=()=>{const s=mySets.find(s=>s.id===b.dataset.mysetDelete);if(s&&showConfirm(`「${s.name}」をマイセットから削除しますか？`))deleteMySet(s.id);});
 }
+
+// --- src/build-detail.js ---
 function simDetailHtml(result,hero=state.hero){
  const mark=arguments.length===1;
  const seen=new Set();
@@ -1348,7 +1380,7 @@ function renderSimDetail(result){
  $('#saveMySetBtn').onclick=saveCurrentMySet;
 }
 
-
+// --- src/preset-panel.js ---
 function renderHeroes(){
   const counts=new Map();for(const p of state.presets)counts.set(p.heroId,(counts.get(p.heroId)||0)+1);
   const ids=[...counts.keys()].sort((a,b)=>a-b);
@@ -1382,7 +1414,11 @@ function renderPresets(){
   $('#presetList').innerHTML=`<div class="preset-grid"><article class="preset"><div class="preset-head"><div class="preset-title">${p.name?'<span translate="no">'+esc(p.name)+'</span>':'<span style="color:#8e98a7">名称なし</span>'}</div><div class="preset-meta"><span>${esc(HERO_NAMES[p.heroId]||`ID${p.heroId}`)}</span><span>登録：${formatDate(p.timestamp)}</span><span>Vessel ID：${p.vesselId}</span><span>Preset #${p.index+1}</span></div></div><div class="section"><div class="section-title">通常遺物</div>${[0,1,2].map(i=>relicCard(p,i)).join('')}</div><div class="section"><div class="section-title">深層遺物</div>${[3,4,5].map(i=>relicCard(p,i)).join('')}</div></article></div>`;
   bindRelicClicks();
 }
+
+// --- src/save-import.js ---
 async function importFile(file){const button=$('#importBtn');if(button.disabled)return;button.disabled=true;$('#saveStatus').textContent='解析中…';$('#saveStatus').className='pill';try{if(file.size>128*1024*1024)throw new Error('セーブファイルが大きすぎます。');const entries=await unpackBnd4(await file.arrayBuffer());const slots=[];for(let i=0;i<Math.min(10,entries.length);i++){try{const s=parseSlot(entries[i]);if(s.owned)slots.push({i,...s})}catch(e){console.warn('slot',i,e)}}if(!slots.length)throw new Error('遺物を含むキャラクタースロットを検出できませんでした。');slots.sort((a,b)=>b.owned-a.owned);const s=slots[0],presets=parsePresets(entries[s.i]);simInvalidateSearch();state.player=s.player||`Slot ${s.i+1}`;state.slot=s.i;state.saveName=file.name;state.relics=s.relicMap;renderRelicMetadataNotice();state.presets=presets;state.hero=state.presets.some(p=>p.heroId===state.hero)?state.hero:(state.presets[0]?.heroId||1);activateSimConditionsForHero(state.hero);state.currentPresetPos=0;state.selectedGa=0;state.selectedSlot=-1;state.workingPresets.clear();state.simResults=[];state.simSelectedResult=-1;$('#saveStatus').textContent=`読込済み：${file.name}`;$('#saveStatus').className='pill ok';$('#playerStatus').textContent=`プレイヤー：${state.player}`;$('#presetStatus').textContent=`プリセット：${state.presets.length}件`;renderHeroes();renderPresets();renderCandidatePane(-1);updateIgnoreButtons();renderSimulator();renderMySets();persistAppState()}catch(e){console.error(e);$('#saveStatus').textContent=state.relics.size?'読込失敗（前回のデータを使用中）':'読込失敗';$('#saveStatus').className='pill err';showAlert('セーブ解析に失敗しました。\n\n'+e.message)}finally{button.disabled=false}}
+
+// --- src/events.js ---
 $('#importBtn').onclick=async()=>{
  if(!window.showOpenFilePicker)return $('#fileInput').click();
  let file;
@@ -1463,6 +1499,8 @@ $('#ignoreSearch').oninput=renderIgnoreModal;
 document.querySelectorAll('[data-ignore-category]').forEach(b=>b.onclick=()=>{state.ignoreCategory=b.dataset.ignoreCategory;renderIgnoreModal()});
 $('#ignoreSelectedOnly').onclick=()=>{state.ignoreSelectedOnly=!state.ignoreSelectedOnly;renderIgnoreModal()};
 $('#ignoreClearBtn').onclick=()=>{if(state.ignoreMode==='global')state.globalIgnored.clear();else heroIgnoredSet(state.hero).clear();simIgnoreSettingsChanged();renderIgnoreModal();updateIgnoreButtons();renderPresets();if(state.selectedSlot>=0)renderCandidatePane(state.selectedSlot);renderSimulator();persistAppState()};
+
+// --- src/backup.js ---
 function backupSettings(){
  return {format:'nrba-1',sets:mySets,global:[...state.globalIgnored],heroes:[...state.heroIgnored].map(([h,v])=>[h,[...v]]),conditions:[...state.simConditionsByHero].map(([h,v])=>[h,[...v]]),mode:state.simSearchMode}
 }
@@ -1514,10 +1552,12 @@ $('#backupInput').onchange=async e=>{
  }catch{showAlert('復元できません。ファイルと保存容量を確認してください。')}
 };
 
+// --- src/start.js ---
 loadMySets();
 restoreAppState();
 renderMySets();
 updateIgnoreButtons();
 window.addEventListener('pagehide',persistAppState);
 window.addEventListener('beforeunload',persistAppState);
+
 })().catch(err=>{console.error(err);document.body.innerHTML=`<main style="max-width:900px;margin:80px auto;padding:24px;font-family:sans-serif"><h1>起動に失敗しました</h1><p>${String(err?.message||err)}</p><p>この版は外部JSONを読み込むため、file:// ではなくHTTPサーバー経由で開いてください。</p></main>`});

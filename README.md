@@ -1,6 +1,6 @@
 # Nightreign Relic Build Assistant
 
-v1.2.1（日本語／English）。PC版セーブの所持遺物から、プリセット最適化・遺物編成検索・追加スキル検索を行うブラウザツールです。
+v1.2.2（日本語／English）。PC版セーブの所持遺物から、プリセット最適化・遺物編成検索・追加スキル検索を行うブラウザツールです。
 
 バックアップの書き出し・復元は、どのタブからでも画面上部の「設定」で行えます。
 
@@ -57,7 +57,9 @@ Use **日本語 / English** at the top of the page. Language is remembered in th
 ## ファイル構成・開発
 
 - `index.html`：画面構造と説明
-- `assets/app.js`：セーブ読込・評価・検索・保存処理
+- `src/` に機能別の編集用コード、`src/order.json` に結合順を収録。
+- `assets/app.js` は生成物です。変更後はリポジトリ直下で `node build.cjs` を実行し、生成物も一緒にコミットしてください。
+- `node build.cjs --check` で一致を検証し、`node tests/smoke.cjs` で人工データによる動作確認ができます。[開発ガイド](docs/development.md)
 - `assets/ui.js`：分類表示・フィルター表示・スクロール補助
 - `assets/styles.css`：画面スタイル
 - `assets/i18n.js`：表示翻訳・言語設定（検索判定には使用しない）
