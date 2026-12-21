@@ -1205,13 +1205,45 @@ function moveMySet(id,delta){const next=[...mySets],i=next.findIndex(s=>s.id===i
 function renameMySet(id,value){const name=String(value||'').trim().slice(0,80);if(!name||!mySets.some(s=>s.id===id))return false;if(!writeMySets(mySets.map(s=>s.id===id?{...s,name}:s)))return false;renderMySets();return true;}
 function deleteMySet(id){if(writeMySets(mySets.filter(s=>s.id!==id))){if(mySetSelectedId===id)mySetSelectedId=null;renderMySets();renderSimResults();}}
 function mySetMissingCount(s){if(s.profile.player!==state.player||s.profile.slot!==state.slot)return null;return s.result.relics.filter(r=>JSON.stringify(mySetRelicIdentity(state.relics.get(r.ga)||{}))!==JSON.stringify(mySetRelicIdentity(r))).length;}
+function replaceHeroConditions(entries){
+ state.simConditions.clear();
+ for(const c of entries)state.simConditions.set(c.key,c);
+ state.simBenefitExclusionsByHero.delete(Number(state.hero));
+ state.simResultPage=0;
+ simSearchConditionsChanged();
+ renderSimulator();persistAppState();
+}
+function applyMySet(s){
+ if(!state.relics.size)return showAlert('先にセーブを読み込んでください。');
+ if(simConditionsForHero(s.hero).size&&!showConfirm('マイセットのキャラクターの検索条件を上書きしますか？'))return;
+ const previous=state.hero;
+ simInvalidateSearch();
+ state.hero=s.hero;
+ const cat=simCatalog(),measures=simMeasureAllCatalogBenefits(s.result.relics,cat),entries=[];
+ for(const item of cat){
+  const m=measures.get(item.key);if(!m)continue;
+  const value=item.rule==='count'?m.count:item.rule==='rank_sum'?m.sum-Number(item.rankZeroBased):null;
+  if(value!==null&&(value<item.min||value>item.max))continue;
+  entries.push({key:item.key,label:item.display,rule:item.rule,value});
+ }
+ if(!entries.length){state.hero=previous;return showAlert('現在のセーブで反映できる効果がありません。')}
+ activateSimConditionsForHero(s.hero);
+ state.currentPresetPos=0;state.selectedGa=0;state.selectedSlot=-1;
+ replaceHeroConditions(entries);
+ renderHeroes();renderPresets();renderCandidatePane(-1);
+ $('[data-app-tab="simulator"]').click();
+ window.scrollTo({top:0,behavior:'instant'});
+}
 function renderMySets(){
  const host=$('#mySetList');if(!host)return;
  if(!mySets.length){host.innerHTML='<div class="sim-empty">保存した構成はありません。検索結果の「遺物構成を保存」から追加できます。</div>';$('#mySetDetail').innerHTML='';return;}
  if(!mySets.some(s=>s.id===mySetSelectedId))mySetSelectedId=mySets[0].id;
+ const listTop=host.parentElement?.scrollTop||0;
  host.innerHTML=mySets.map((s,i)=>`<article class="myset-row ${s.id===mySetSelectedId?'active':''}"><button class="myset-select" data-myset-select="${esc(s.id)}"><strong translate="no">${esc(s.name)}</strong><span>${esc(HERO_NAMES[s.hero]||'')} / ${esc(s.result.vessel.name)}</span><small><span translate="no">${esc(s.profile.player)}</span> · <span>セーブ枠 ${Number(s.profile.slot)+1}</span></small></button><div class="myset-actions"><button class="btn" data-myset-up="${esc(s.id)}" ${i===0?'disabled':''} aria-label="${esc(s.name)}を上へ">↑</button><button class="btn" data-myset-down="${esc(s.id)}" ${i===mySets.length-1?'disabled':''} aria-label="${esc(s.name)}を下へ">↓</button><button class="btn danger" data-myset-delete="${esc(s.id)}">削除</button></div></article>`).join('');
+ if(host.parentElement)host.parentElement.scrollTop=listTop;
  const selected=mySets.find(s=>s.id===mySetSelectedId),missing=mySetMissingCount(selected);
- $('#mySetDetail').innerHTML=`<form id="renameMySetForm" class="myset-save"><label>マイセット名<input id="editMySetName" value="${esc(selected.name)}" maxlength="80" required></label><button class="btn primary" type="submit">名前を保存</button></form>${missing===null?'<p class="note">別のセーブ枠から保存した構成です。</p>':missing?`<p class="note">現在のセーブで一致する遺物を確認できない枠が${missing}個あります。保存時の構成を表示しています。</p>`:''}${simDetailHtml(selected.result,selected.hero)}`;
+ $('#mySetDetail').innerHTML=`<form id="renameMySetForm" class="myset-save"><label>マイセット名<input id="editMySetName" value="${esc(selected.name)}" maxlength="80" required></label><button class="btn primary" type="submit">名前を保存</button><button type="button" class="btn" id="applyMySet">シミュレーターに反映</button></form>${missing===null?'<p class="note">別のセーブ枠から保存した構成です。</p>':missing?`<p class="note">現在のセーブで一致する遺物を確認できない枠が${missing}個あります。保存時の構成を表示しています。</p>`:''}${simDetailHtml(selected.result,selected.hero)}`;
+ $('#applyMySet').onclick=()=>applyMySet(selected);
  $('#renameMySetForm').onsubmit=e=>{e.preventDefault();renameMySet(selected.id,$('#editMySetName').value);};
  document.querySelectorAll('[data-myset-select]').forEach(b=>b.onclick=()=>{mySetSelectedId=b.dataset.mysetSelect;renderMySets();});
  document.querySelectorAll('[data-myset-up]').forEach(b=>b.onclick=()=>moveMySet(b.dataset.mysetUp,-1));
@@ -1271,11 +1303,30 @@ function renderPresets(){
   bindRelicClicks();
 }
 async function importFile(file){simInvalidateSearch();$('#saveStatus').textContent='解析中…';$('#saveStatus').className='pill';try{if(file.size>128*1024*1024)throw new Error('セーブファイルが大きすぎます。');const entries=await unpackBnd4(await file.arrayBuffer());const slots=[];for(let i=0;i<Math.min(10,entries.length);i++){try{const s=parseSlot(entries[i]);if(s.owned)slots.push({i,...s})}catch(e){console.warn('slot',i,e)}}if(!slots.length)throw new Error('遺物を含むキャラクタースロットを検出できませんでした。');slots.sort((a,b)=>b.owned-a.owned);const s=slots[0];simInvalidateSearch();state.player=s.player||`Slot ${s.i+1}`;state.slot=s.i;state.saveName=file.name;state.relics=s.relicMap;renderRelicMetadataNotice();state.presets=parsePresets(entries[s.i]);state.hero=state.presets.some(p=>p.heroId===state.hero)?state.hero:(state.presets[0]?.heroId||1);activateSimConditionsForHero(state.hero);state.currentPresetPos=0;state.selectedGa=0;state.selectedSlot=-1;state.workingPresets.clear();state.simResults=[];state.simSelectedResult=-1;$('#saveStatus').textContent=`読込済み：${file.name}`;$('#saveStatus').className='pill ok';$('#playerStatus').textContent=`プレイヤー：${state.player}`;$('#presetStatus').textContent=`プリセット：${state.presets.length}件`;renderHeroes();renderPresets();renderCandidatePane(-1);updateIgnoreButtons();renderSimulator();persistAppState()}catch(e){console.error(e);$('#saveStatus').textContent='読込失敗';$('#saveStatus').className='pill err';showAlert('セーブ解析に失敗しました。\n\n'+e.message)}}
-$('#importBtn').onclick=()=>$('#fileInput').click();$('#fileInput').onchange=e=>{const f=e.target.files?.[0];if(f)importFile(f);e.target.value=''};
+$('#importBtn').onclick=async()=>{
+ if(!window.showOpenFilePicker)return $('#fileInput').click();
+ let file;
+ try{
+  const [handle]=await window.showOpenFilePicker({id:'nightreign-save',types:[{description:'Nightreign',accept:{'application/octet-stream':['.sl2','.co2']}}]});
+  file=await handle.getFile();
+ }catch(e){if(e.name!=='AbortError')$('#fileInput').click();return}
+ await importFile(file);
+};
+ $('#copySavePath').onclick=async()=>{
+  const path='%APPDATA%\\Nightreign\\';
+  try{await navigator.clipboard.writeText(path);showAlert('保存先をコピーしました。ファイル選択画面のアドレス欄に貼り付けてください。')}
+  catch{window.prompt(window.NR_I18N.t('保存先をコピー'),path)}
+ };
+ $('#resetConditions').onclick=()=>{
+  if(state.simConditions.size&&!showConfirm('選択中のキャラクターの検索条件をリセットしますか？'))return;
+  replaceHeroConditions([]);
+ };
+ $('#fileInput').onchange=e=>{const f=e.target.files?.[0];if(f)importFile(f);e.target.value=''};
 function updateStickyOffsets(){
   const shell=document.querySelector('.sticky-shell');
   const spacer=$('#stickySpacer');
   if(!shell||!spacer)return;
+  document.documentElement.style.setProperty('--header-height',Math.ceil(shell.getBoundingClientRect().height)+'px');
   spacer.style.height=`${Math.ceil(shell.getBoundingClientRect().height)}px`;
 }
 window.addEventListener('resize',()=>requestAnimationFrame(updateStickyOffsets));

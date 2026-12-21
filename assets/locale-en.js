@@ -1,5 +1,10 @@
 // UI text is separate from effect IDs, comparison rules and saved settings.
 window.NR_EN_UI={
+'条件リセット':'Reset conditions','保存先をコピー':'Copy save folder path','シミュレーターに反映':'Apply to simulator',
+'先にセーブを読み込んでください。':'Load a save first.','現在のセーブで反映できる効果がありません。':'No effects can be applied with the current save.',
+'保存先をコピーしました。ファイル選択画面のアドレス欄に貼り付けてください。':'Folder path copied. Paste it into the address bar of the file picker.',
+'選択中のキャラクターの検索条件をリセットしますか？':'Reset search conditions for the current character?',
+'マイセットのキャラクターの検索条件を上書きしますか？':'Replace search conditions for the character in this saved build?',
 '（取得した全結果に共通）':'(In all retrieved results)','名前を保存':'Save name',
 '復元済み：前回のセーブ':'Restored: Previous save',
 '開始戦技変更':'Starting Skill','開始属性・状態異常付与':'Starting Affinity / Ailment','開始魔術・祈祷変更':'Starting Sorcery / Incantation','潜在する力：武器種発見':'Latent Power: Weapon Discovery',

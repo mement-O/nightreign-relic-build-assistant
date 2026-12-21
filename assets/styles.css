@@ -275,3 +275,13 @@ header{display:flex;justify-content:space-between;gap:18px;align-items:flex-star
 /* Keep language controls usable alongside the save button. */
 .header-actions,.language-switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.language-switch .active{border-color:#799dff;background:#273759}.language-switch .btn{padding:6px 10px}
 html[lang="en"] .sim-header-search-actions{flex-wrap:wrap}html[lang="en"] .hero-btn{min-width:80px}
+
+.sim-category:has(.sim-effect input:checked){background:#172338;border-radius:8px;box-shadow:0 0 0 4px #172338}
+.sim-category:has(.sim-effect input:checked) .sim-category-title{color:#9dc4ff;border-left:3px solid #669aff;padding-left:8px}
+#mysetsPanel .sim-result-list{overflow-y:auto;max-height:calc(100dvh - var(--header-height,150px) - 110px);min-height:200px;overscroll-behavior:contain}
+@media(min-width:901px){
+ #mysetsPanel .sim-results{grid-template-columns:minmax(0,3fr) minmax(300px,2fr);align-items:start}
+ #mysetsPanel .sim-result-list{position:sticky;top:calc(var(--header-height,150px) + 8px)}
+}
+@media(max-width:900px){#mysetsPanel .sim-results{grid-template-columns:1fr}}
+.sim-header-search-actions,.header-actions{flex-wrap:wrap}
