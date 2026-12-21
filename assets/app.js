@@ -1488,6 +1488,7 @@ function decodeBackup(data){
  })));
  return {globalIgnored:ignores(data.global),heroIgnored:byHero(data.heroes,ignores),simConditionsByHero:conditions,simSearchMode:data.mode}
 }
+$('#openSettings').onclick=()=>$('#settingsDialog').showModal();
 $('#exportSettings').onclick=()=>{
  const link=document.createElement('a');
  link.download='Nightreign-settings.json';link.href=URL.createObjectURL(new Blob([JSON.stringify(backupSettings())],{type:'application/json'}));
